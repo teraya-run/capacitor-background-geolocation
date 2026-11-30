@@ -13,4 +13,7 @@ updates:
     directory: /android
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: com.android.tools.build:gradle
+        update-types: [version-update:semver-major]
     open-pull-requests-limit: 3

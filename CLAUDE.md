@@ -36,7 +36,7 @@ is. **No support commitment, no external roadmap.**
 - `main` is protected: work on a branch, open a pull request, squash-merge. Never force-push.
 - **An independent review (the `reviewer` agent) is mandatory before every merge into `main`.**
   Fix blocking findings first; re-review after significant changes.
-- Sign commits off (`git commit -s`).
+- Add a `Signed-off-by` line to every commit (DCO): `git commit -s`.
 
 ## Checks before a pull request
 

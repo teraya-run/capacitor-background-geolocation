@@ -16,6 +16,7 @@ export interface StartOptions {
   /**
    * Content of the persistent notification shown while recording.
    * The strings are provided by the host app (the plugin ships none), so they can be localised.
+   * Tapping the notification brings the host app back to the foreground (its launcher activity).
    */
   notification: {
     title: string;
@@ -27,6 +28,14 @@ export interface StartOptions {
      * (Android requires one). When omitted, the plugin's generic default icon is used.
      */
     smallIcon?: string;
+    /**
+     * Name of the notification channel, as shown in the Android system settings
+     * (Android 8+). The plugin ships no localised text, so pass a translated name.
+     * @default 'Location recording'
+     */
+    channelName?: string;
+    /** Description of the notification channel, shown in the system settings. Optional. */
+    channelDescription?: string;
   };
   /** Minimum time between two recorded positions, in milliseconds. @default 1000 */
   minIntervalMs?: number;
@@ -38,8 +47,16 @@ export interface StartOptions {
    */
   gapThresholdMs?: number;
   /**
-   * Maximum number of positions kept in the buffer. When reached, recording stops and
-   * `overflow` is reported. Nothing is overwritten. @default 50000
+   * Positions whose horizontal accuracy is worse (greater) than this value, in meters, are
+   * not stored; they are only counted in {@link Status.discardedCount}. No filter when omitted.
+   * Simulated (mock) positions are never filtered out by the plugin: see {@link Location.isMock}.
+   */
+  maxAccuracyMeters?: number;
+  /**
+   * Maximum number of positions kept in the buffer, from 1 to 500000 (out-of-range values
+   * reject `start()`). When reached, recording stops and `overflow` is reported. Nothing is
+   * overwritten. At 1 position per second, 100000 positions cover about 28 hours and use about
+   * 11 MB of storage. @default 50000
    */
   maxStoredLocations?: number;
 }
@@ -57,6 +74,12 @@ export interface Location {
   time: number;
   latitude: number;
   longitude: number;
+  /**
+   * Monotonic time of the fix, in milliseconds since the device booted (Android
+   * `elapsedRealtimeNanos`). Unlike `time`, it is not affected by clock changes: use it to
+   * compute intervals and speeds between two positions of the same session.
+   */
+  elapsedRealtimeMs: number;
   /** Horizontal accuracy, in meters. */
   accuracy: number;
   altitude: number | null;
@@ -64,7 +87,17 @@ export interface Location {
   speed: number | null;
   /** Bearing in degrees, 0 to 360. */
   bearing: number | null;
+  /**
+   * True when Android flags the position as simulated (mock location), false when it does not,
+   * null when the information is unavailable. The plugin records mock positions as any other:
+   * the host app decides what to do with them.
+   */
+  isMock: boolean | null;
 }
+
+/** Codes of the errors a rejected `start()` carries in `error.code`. */
+export type StartErrorCode =
+  'SESSION_EXISTS' | 'ALREADY_RUNNING' | 'NOT_VISIBLE' | 'PERMISSION_DENIED' | 'INVALID_OPTION';
 
 export type TrackingState = 'idle' | 'running' | 'stopped' | 'interrupted';
 
@@ -88,6 +121,8 @@ export interface Status {
   stopReason: StopReason | null;
   gps: GpsState;
   storedCount: number;
+  /** Positions not stored because of {@link StartOptions.maxAccuracyMeters}. */
+  discardedCount: number;
   /** Time of the last stored fix, in milliseconds since the Unix epoch. */
   lastLocationTime: number | null;
   /** True when the buffer limit was reached and recording stopped (same as `stopReason === 'overflow'`). */
@@ -125,18 +160,19 @@ export interface TerayaBackgroundGeolocationPlugin {
   /**
    * Start a recording session.
    *
-   * Only one session is stored at a time: **starting deletes the positions of the previous
-   * session**, including an `interrupted` one that was never read. Read them with
-   * {@link getLocations} first if you need them.
+   * Only one session is stored at a time, and **starting never deletes stored positions**:
+   * while a previous session is still stored (stopped, interrupted or full), the call rejects
+   * with the code `SESSION_EXISTS`. The host app must read it with {@link getLocations}, then
+   * delete it with {@link clear}.
    *
-   * Rejects when the app is not visible (Android forbids starting a location service from the background),
-   * when the location permission is missing, or when a session is already running.
+   * Rejects (see {@link StartErrorCode}) when the app is not visible (Android forbids starting a
+   * location service from the background), when the location permission is missing, when a
+   * session is already running or stored, or when an option is out of range.
    */
   start(options: StartOptions): Promise<{ sessionId: string }>;
 
   /**
-   * Stop recording. The stored positions are kept until {@link clear} is called or a new
-   * session starts. Calling it when nothing is running resolves with the current status.
+   * Stop recording. The stored positions are kept until {@link clear} is called. Calling it when nothing is running resolves with the current status.
    */
   stop(): Promise<Status>;
 
@@ -151,7 +187,7 @@ export interface TerayaBackgroundGeolocationPlugin {
   getLocations(options: GetLocationsOptions): Promise<LocationBatch>;
 
   /**
-   * Delete the stored positions. `sessionId` is a guard: when given, it must match the stored
+   * Delete the stored positions. Nothing else ever deletes them (except uninstalling the app). `sessionId` is a guard: when given, it must match the stored
    * session, otherwise the call rejects. Rejects while a session is running.
    */
   clear(options?: { sessionId?: string }): Promise<void>;

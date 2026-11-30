@@ -18,7 +18,22 @@ Plugin name (JavaScript and Android): `TerayaBackgroundGeolocation`.
 | `addListener('status', fn)` | The status changed |
 | `removeAllListeners()` | Remove every listener |
 
-Only one session is stored at a time: `start()` deletes the previous one.
+Only one session is stored at a time. **`start()` never deletes stored positions**: while a
+session is still stored (stopped, interrupted or full) it rejects with the code `SESSION_EXISTS`
+and the host app must read the positions (`getLocations`) then delete them (`clear`) itself.
+`stop()` keeps the positions. Only `clear()` deletes them.
+
+Error codes of a rejected `start()`: `SESSION_EXISTS`, `ALREADY_RUNNING`, `NOT_VISIBLE`,
+`PERMISSION_DENIED`, `INVALID_OPTION`.
+
+Position data: `elapsedRealtimeMs` is a monotonic clock (immune to system clock changes, reset
+at reboot) to compute intervals; `isMock` flags simulated positions, which the plugin records
+as any other (the host app decides). `maxAccuracyMeters` drops imprecise positions (counted in
+`discardedCount`). Notification: `smallIcon`, `channelName`, `channelDescription` are optional; a
+tap on it brings the app back to the foreground.
+
+Storage: `maxStoredLocations` defaults to 50000 and accepts 1 to 500000. Measured with SQLite,
+100000 positions use about 11 MB (about 28 hours at one position per second).
 
 Delivery guarantees: positions are stored in order with a strictly increasing `seq`, delivered
 at least once (de-duplicate on `seq`), and a GPS interruption starts a new `segment`: never join

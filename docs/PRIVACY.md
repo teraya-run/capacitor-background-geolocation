@@ -12,8 +12,8 @@ obligations towards its users.
   handed to the host app only when the host app asks for them.
 - Positions are recorded **only during a session** started by the host app, and are never
   collected outside one. Nothing starts automatically, including at device boot.
-- Stored positions are deleted by `clear()`, when a new session starts, and when the app is
-  uninstalled. The app is expected to disable Android
+- Stored positions are deleted only by `clear()` (never automatically, so a long activity is
+  never lost by accident) and when the app is uninstalled. The app is expected to disable Android
   cloud backup for this data (the data lives in the app's private storage).
 - What the host app does with the positions afterwards (for example sending them to a server)
   is its own responsibility and must be described in its privacy policy.
