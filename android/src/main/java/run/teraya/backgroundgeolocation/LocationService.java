@@ -46,7 +46,6 @@ public class LocationService extends Service implements LocationListener {
     private static volatile boolean active;
     private static volatile LocationService instance;
     private static volatile String gpsState = "searching";
-    private static volatile Context appContext;
 
     /** True from the moment a session is being started until it ended, in this process. */
     static boolean isActive() {
@@ -134,7 +133,6 @@ public class LocationService extends Service implements LocationListener {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         store = LocationStore.get(this);
-        appContext = getApplicationContext();
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             stopRecording(this, "notification");
             if (instance == null) {
@@ -167,7 +165,9 @@ public class LocationService extends Service implements LocationListener {
         } catch (RuntimeException e) {
             // Android 12+: not allowed from the background; Android 14+: no longer eligible for
             // while-in-use location. The recording could not run: report it as interrupted.
-            giveUp(s);
+            if (!alreadyRecording) {
+                giveUp(s);
+            }
             return START_NOT_STICKY;
         }
         if (alreadyRecording) {
@@ -391,7 +391,6 @@ public class LocationService extends Service implements LocationListener {
                 // The stored state stays "running": it will be reported as interrupted.
             }
         }
-        setActive(false);
         if (instance == this) {
             instance = null;
         }
@@ -400,7 +399,8 @@ public class LocationService extends Service implements LocationListener {
             thread = null;
         }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
-        stopSelf();
+        stopSelf(); // before releasing "active", so a quick new start cannot be dropped by this stop
+        setActive(false);
         EventBridge.emitStatus(this);
     }
 

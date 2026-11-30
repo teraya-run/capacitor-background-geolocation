@@ -36,6 +36,7 @@ final class Recording {
      */
     static String start(Context context, StartConfig config, boolean visible) throws ApiException {
         synchronized (START_LOCK) {
+            boolean activated = false;
             try {
                 LocationStore store = LocationStore.get(context);
                 Payloads.status(context); // turns a stale "running" into "interrupted"
@@ -59,6 +60,7 @@ final class Recording {
                 }
                 String sessionId = UUID.randomUUID().toString();
                 LocationService.setActive(true);
+                activated = true;
                 try {
                     store.createSession(sessionId, System.currentTimeMillis(), config);
                     ContextCompat.startForegroundService(context, new Intent(context, LocationService.class));
@@ -74,7 +76,9 @@ final class Recording {
                 }
                 return sessionId;
             } catch (StorageException e) {
-                LocationService.setActive(false);
+                if (activated) {
+                    LocationService.setActive(false);
+                }
                 throw new ApiException("STORAGE_ERROR", "Storage error: " + e.getMessage());
             }
         }
@@ -90,7 +94,9 @@ final class Recording {
     }
 
     static void stop(Context context) {
-        LocationService.stopRecording(context, "stop_call");
+        synchronized (START_LOCK) {
+            LocationService.stopRecording(context, "stop_call");
+        }
     }
 
     /** Reads a batch. {@code limit} is clamped to 1..1000. */

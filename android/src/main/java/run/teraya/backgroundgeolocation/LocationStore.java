@@ -50,7 +50,13 @@ final class LocationStore extends SQLiteOpenHelper implements LocationRepository
             }
             if (path != null && !":memory:".equals(path)) {
                 File file = new File(path);
-                file.renameTo(new File(path + ".corrupt-" + System.currentTimeMillis()));
+                String suffix = ".corrupt-" + System.currentTimeMillis();
+                for (String extra : new String[] { "", "-wal", "-shm", "-journal" }) {
+                    File part = new File(path + extra);
+                    if (part.exists()) {
+                        part.renameTo(new File(path + extra + suffix));
+                    }
+                }
             }
         }
     }
@@ -67,7 +73,7 @@ final class LocationStore extends SQLiteOpenHelper implements LocationRepository
 
     /** @param name file name, created in the app's "no backup" directory */
     LocationStore(Context context, String name) {
-        super(new NoBackupContext(context), name, null, VERSION);
+        super(new NoBackupContext(context), name, null, VERSION, new KeepCorruptFile());
     }
 
     /**

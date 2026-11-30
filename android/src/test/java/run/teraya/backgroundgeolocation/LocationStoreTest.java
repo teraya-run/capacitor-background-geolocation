@@ -193,6 +193,35 @@ public class LocationStoreTest {
     }
 
     @Test
+    public void aCorruptDatabaseIsRenamedAndKeptNeverDeleted() throws Exception {
+        String name = "corrupt-" + System.nanoTime() + ".db";
+        LocationStore first = new LocationStore(context, name);
+        first.createSession("s", 1L, config);
+        first.insert("s", 0, fix(0));
+        first.close();
+        java.io.File file = new java.io.File(context.getNoBackupFilesDir(), name);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+            out.write(new byte[8192]);
+            out.write("this is not a database".getBytes());
+        }
+        LocationStore second = new LocationStore(context, name);
+        try {
+            second.getSession(); // the corruption is detected here (this call may fail once)
+        } catch (RuntimeException expected) {
+            // the next access works on a fresh database
+        }
+        second.close();
+        LocationStore third = new LocationStore(context, name);
+        assertNull(third.getSession()); // a fresh empty database
+        third.close();
+        boolean kept = false;
+        for (java.io.File f : context.getNoBackupFilesDir().listFiles()) {
+            kept |= f.getName().startsWith(name + ".corrupt-");
+        }
+        assertTrue("the corrupt file must be kept", kept);
+    }
+
+    @Test
     public void abortStartRemovesOnlyASessionThatNeverRecorded() {
         store.createSession("empty", 1L, config);
         store.abortStart("empty");

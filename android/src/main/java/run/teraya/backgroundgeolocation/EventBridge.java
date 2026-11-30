@@ -20,7 +20,7 @@ final class EventBridge {
 
     private EventBridge() {}
 
-    static void setListener(Listener value) {
+    static synchronized void setListener(Listener value) {
         listener = value;
     }
 
