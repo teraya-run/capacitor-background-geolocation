@@ -13,10 +13,12 @@ Plugin name (JavaScript and Android): `TerayaBackgroundGeolocation`.
 | `stop()` | Stop recording; stored positions are kept |
 | `getStatus()` | State, GPS state, number of stored positions, overflow flag |
 | `getLocations({ sessionId, after?, limit? })` | Read stored positions in order, by batches of up to 1000; `after` is the `seq` cursor |
-| `clear({ sessionId? })` | Delete stored positions (rejects while recording) |
+| `clear({ sessionId? })` | Delete the stored positions; `sessionId` is a guard (rejects while recording) |
 | `addListener('location', fn)` | A position was recorded (foreground only) |
 | `addListener('status', fn)` | The status changed |
 | `removeAllListeners()` | Remove every listener |
+
+Only one session is stored at a time: `start()` deletes the previous one.
 
 Delivery guarantees: positions are stored in order with a strictly increasing `seq`, delivered
 at least once (de-duplicate on `seq`), and a GPS interruption starts a new `segment`: never join

@@ -4,8 +4,9 @@ import type { LocationBatch, PermissionStatus, Status, TerayaBackgroundGeolocati
 
 /**
  * There is no web implementation: a browser cannot record positions in the background.
- * Every method rejects with an "unavailable" error, so a host app can fall back to
- * `navigator.geolocation`.
+ * Every method of the plugin rejects with an "unavailable" error, so a host app can fall back
+ * to `navigator.geolocation`. (Listener registration is inherited from `WebPlugin` and does
+ * not reject; no event is ever emitted.)
  */
 export class TerayaBackgroundGeolocationWeb extends WebPlugin implements TerayaBackgroundGeolocationPlugin {
   private unsupported(): never {

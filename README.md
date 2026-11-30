@@ -59,7 +59,7 @@ await TerayaBackgroundGeolocation.stop();
 await TerayaBackgroundGeolocation.clear();
 ```
 
-On the web the plugin has no implementation: every method rejects as *unavailable*, so you
+On the web the plugin has no implementation: every plugin method rejects as *unavailable* (no event is ever emitted), so you
 can fall back to `navigator.geolocation`.
 
 ## Documentation

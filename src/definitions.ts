@@ -22,6 +22,11 @@ export interface StartOptions {
     text: string;
     /** Label of the action button that stops the recording from the notification. */
     stopActionLabel: string;
+    /**
+     * Name of a drawable resource of the host app, used as the notification small icon
+     * (Android requires one). When omitted, the plugin's generic default icon is used.
+     */
+    smallIcon?: string;
   };
   /** Minimum time between two recorded positions, in milliseconds. @default 1000 */
   minIntervalMs?: number;
@@ -40,7 +45,7 @@ export interface StartOptions {
 }
 
 export interface Location {
-  /** Strictly increasing sequence number. Use it as the cursor of {@link BackgroundGeolocationPlugin.getLocations}. */
+  /** Strictly increasing sequence number. Use it as the cursor of {@link TerayaBackgroundGeolocationPlugin.getLocations}. */
   seq: number;
   sessionId: string;
   /**
@@ -48,7 +53,7 @@ export interface Location {
    * Never draw a line, or compute a distance, across two segments.
    */
   segment: number;
-  /** Time of the GPS fix, in milliseconds since the Unix epoch (UTC). */
+  /** Time of the GPS fix, in milliseconds since the Unix epoch (UTC), as reported by the GPS. */
   time: number;
   latitude: number;
   longitude: number;
@@ -72,7 +77,8 @@ export interface Status {
    * - `idle`: no session since the app data was last cleared.
    * - `running`: recording.
    * - `stopped`: stopped on purpose (see `stopReason`); the positions are still stored.
-   * - `interrupted`: the system ended the process without a stop; the positions recorded so far are still stored.
+   * - `interrupted`: the system ended the process without a stop (`stopReason` is then null);
+   *   the positions recorded so far are still stored.
    */
   state: TrackingState;
   sessionId: string | null;
@@ -84,7 +90,7 @@ export interface Status {
   storedCount: number;
   /** Time of the last stored fix, in milliseconds since the Unix epoch. */
   lastLocationTime: number | null;
-  /** True when the buffer limit was reached and recording stopped. */
+  /** True when the buffer limit was reached and recording stopped (same as `stopReason === 'overflow'`). */
   overflow: boolean;
 }
 
@@ -92,13 +98,13 @@ export interface GetLocationsOptions {
   sessionId: string;
   /** Return only positions whose `seq` is greater than this value. @default 0 */
   after?: number;
-  /** Maximum batch size, from 1 to 1000. @default 500 */
+  /** Maximum batch size. Out-of-range values are clamped to 1..1000. @default 500 */
   limit?: number;
 }
 
 export interface LocationBatch {
   locations: Location[];
-  /** Pass this value as `after` to get the next batch. */
+  /** Pass this value as `after` to get the next batch. Equals `after` when the batch is empty. */
   nextCursor: number;
   hasMore: boolean;
 }
@@ -117,29 +123,46 @@ export interface TerayaBackgroundGeolocationPlugin {
   requestPermissions(options?: { permissions?: ('location' | 'notifications')[] }): Promise<PermissionStatus>;
 
   /**
-   * Start a recording session. Previous stored sessions are deleted.
+   * Start a recording session.
+   *
+   * Only one session is stored at a time: **starting deletes the positions of the previous
+   * session**, including an `interrupted` one that was never read. Read them with
+   * {@link getLocations} first if you need them.
    *
    * Rejects when the app is not visible (Android forbids starting a location service from the background),
    * when the location permission is missing, or when a session is already running.
    */
   start(options: StartOptions): Promise<{ sessionId: string }>;
 
-  /** Stop recording. The stored positions are kept until {@link clear} is called. */
+  /**
+   * Stop recording. The stored positions are kept until {@link clear} is called or a new
+   * session starts. Calling it when nothing is running resolves with the current status.
+   */
   stop(): Promise<Status>;
 
   /** Current state of the recording. */
   getStatus(): Promise<Status>;
 
-  /** Read stored positions in order, by batches. */
+  /**
+   * Read stored positions in order, by batches. An unknown `sessionId` rejects. When no
+   * position follows `after`, the batch is empty, `nextCursor` equals `after` and `hasMore`
+   * is false.
+   */
   getLocations(options: GetLocationsOptions): Promise<LocationBatch>;
 
-  /** Delete stored positions: one session, or all of them. Rejects while a session is running. */
+  /**
+   * Delete the stored positions. `sessionId` is a guard: when given, it must match the stored
+   * session, otherwise the call rejects. Rejects while a session is running.
+   */
   clear(options?: { sessionId?: string }): Promise<void>;
 
   /** A position was recorded. Emitted only while the app is in the foreground. */
   addListener(eventName: 'location', listener: (location: Location) => void): Promise<PluginListenerHandle>;
 
-  /** The status changed (started, stopped, GPS lost or recovered, overflow). */
+  /**
+   * The status changed (started, stopped, GPS lost or recovered, overflow). Like `location`,
+   * emitted only while the app is in the foreground: read {@link getStatus} when coming back.
+   */
   addListener(eventName: 'status', listener: (status: Status) => void): Promise<PluginListenerHandle>;
 
   removeAllListeners(): Promise<void>;

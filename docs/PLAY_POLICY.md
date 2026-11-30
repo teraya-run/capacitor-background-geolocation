@@ -16,6 +16,6 @@ What an app using a location foreground service typically has to do:
   processing (what is recorded, where it is stored, whether you send it to a server, how long
   you keep it).
 - Because the plugin does not request `ACCESS_BACKGROUND_LOCATION`, the separate "background
-  location" declaration should not apply. Verify this against the current policy for your case.
+  location" declaration should not apply. Verify this against the current policy for your case, and test on a real device that the service keeps its "while in use" access with the screen off.
 - Show a clear in-app explanation before the first start (prominent disclosure), and request
   permissions at the moment they are needed.
