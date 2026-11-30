@@ -53,8 +53,10 @@ export interface StartOptions {
   /**
    * Positions whose horizontal accuracy is worse (greater) than this value, in meters, are
    * not stored; they are only counted in {@link Status.discardedCount}. No filter when omitted.
-   * Distances and gaps are measured between stored positions: a discarded position neither resets
-   * `gapThresholdMs` nor moves the `minDistanceMeters` reference. Simulated (mock) positions are never filtered out by the plugin: see {@link Location.isMock}.
+   * A position rejected for its accuracy is not GPS contact: it does not reset `gapThresholdMs`.
+   * A position skipped by `minIntervalMs` or `minDistanceMeters` is contact (standing still never
+   * starts a segment); distances are measured from the last stored position. Simulated (mock)
+   * positions are never filtered out by the plugin: see {@link Location.isMock}.
    */
   maxAccuracyMeters?: number;
   /**
@@ -67,7 +69,7 @@ export interface StartOptions {
 }
 
 export interface Location {
-  /** Strictly increasing sequence number. Use it as the cursor of {@link TerayaBackgroundGeolocationPlugin.getLocations}. */
+  /** Strictly increasing sequence number, never reused (not even across sessions). Use it as the cursor of {@link TerayaBackgroundGeolocationPlugin.getLocations}. */
   seq: number;
   sessionId: string;
   /**
@@ -108,6 +110,7 @@ export interface Location {
  * every method rejects with Capacitor's `UNAVAILABLE`.
  * - `start()`: SESSION_EXISTS, ALREADY_RUNNING, NOT_VISIBLE, PERMISSION_DENIED, INVALID_OPTION.
  * - `getLocations()`: UNKNOWN_SESSION.
+ * - any method: STORAGE_ERROR when the local database cannot be read or written.
  * - `clear()`: SESSION_MISMATCH, RUNNING. Clearing when nothing is stored succeeds, even with a `sessionId`.
  *   `RUNNING` is a refused `clear()`; `ALREADY_RUNNING` is a refused `start()`.
  */
@@ -119,7 +122,8 @@ export type ErrorCode =
   | 'INVALID_OPTION'
   | 'UNKNOWN_SESSION'
   | 'SESSION_MISMATCH'
-  | 'RUNNING';
+  | 'RUNNING'
+  | 'STORAGE_ERROR';
 
 export type TrackingState = 'idle' | 'running' | 'stopped' | 'interrupted';
 
@@ -144,6 +148,7 @@ export interface Status {
   startedAt: number | null;
   stoppedAt: number | null;
   stopReason: StopReason | null;
+  /** Meaningful while `running`; `searching` otherwise. */
   gps: GpsState;
   storedCount: number;
   /** Positions not stored because of {@link StartOptions.maxAccuracyMeters}. */

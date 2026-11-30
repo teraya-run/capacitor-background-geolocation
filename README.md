@@ -4,9 +4,9 @@ A Capacitor plugin for Android that keeps recording GPS positions while the scre
 the WebView is suspended. A foreground service writes the positions into a bounded local
 buffer; the host app reads them back, in order, in batches.
 
-> **Status: work in progress.** The public API is defined (see [docs/API.md](docs/API.md)) but
-> the native recording is **not implemented yet**: every native method currently answers
-> "unimplemented". Do not use this in an app yet.
+> **Status: work in progress.** The public API is defined (see [docs/API.md](docs/API.md)) and
+> the Android recording is implemented and tested on emulators, but it has **not been validated
+> on real phones yet** (battery, device makers). Do not rely on it in production yet.
 
 ## Design
 
@@ -33,7 +33,7 @@ npx cap sync android
 Capacitor discovers the plugin from your `package.json` dependencies and adds its Android
 module to your project.
 
-## Usage (planned API)
+## Usage
 
 ```ts
 import { TerayaBackgroundGeolocation } from '@teraya/capacitor-background-geolocation';

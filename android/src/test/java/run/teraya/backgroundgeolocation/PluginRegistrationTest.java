@@ -5,7 +5,7 @@ import static org.junit.Assert.assertEquals;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import org.junit.Test;
 
-public class SkeletonTest {
+public class PluginRegistrationTest {
 
     @Test
     public void pluginNameMatchesTheJavaScriptRegistration() {

@@ -31,8 +31,9 @@
   ],
   "scripts": {
     "verify": "npm run verify:android && npm run verify:web",
-    "verify:android": "cd android && ./gradlew clean build test && cd ..",
+    "verify:android": "node scripts/gradle.mjs clean build test",
     "verify:web": "npm run build",
+    "test:device": "node scripts/device-test.mjs",
     "check:manifest": "node scripts/check-manifest.mjs",
     "lint": "npm run eslint && npm run prettier -- --check",
     "fmt": "npm run eslint -- --fix && npm run prettier -- --write",
