@@ -12,6 +12,10 @@ export interface PermissionStatus {
   notifications: PermissionState;
 }
 
+/**
+ * Options of `start()`. Every numeric option must be a finite number greater than zero, and
+ * `maxStoredLocations` must be within its range; otherwise `start()` rejects with `INVALID_OPTION`.
+ */
 export interface StartOptions {
   /**
    * Content of the persistent notification shown while recording.
@@ -54,7 +58,6 @@ export interface StartOptions {
    */
   maxAccuracyMeters?: number;
   /**
-   * Numeric options must be positive, otherwise `start()` rejects with `INVALID_OPTION`.
    * Maximum number of positions kept in the buffer, from 1 to 500000 (out-of-range values
    * reject `start()`). When reached, recording stops and `overflow` is reported. Nothing is
    * overwritten. At 1 position per second, 100000 positions cover about 28 hours and use about
@@ -105,7 +108,8 @@ export interface Location {
  * every method rejects with Capacitor's `UNAVAILABLE`.
  * - `start()`: SESSION_EXISTS, ALREADY_RUNNING, NOT_VISIBLE, PERMISSION_DENIED, INVALID_OPTION.
  * - `getLocations()`: UNKNOWN_SESSION.
- * - `clear()`: SESSION_MISMATCH, RUNNING. Clearing when nothing is stored succeeds.
+ * - `clear()`: SESSION_MISMATCH, RUNNING. Clearing when nothing is stored succeeds, even with a `sessionId`.
+ *   `RUNNING` is a refused `clear()`; `ALREADY_RUNNING` is a refused `start()`.
  */
 export type ErrorCode =
   | 'SESSION_EXISTS'

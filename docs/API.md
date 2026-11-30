@@ -24,9 +24,9 @@ and the host app must read the positions (`getLocations`) then delete them (`cle
 `stop()` keeps the positions. Only `clear()` deletes them.
 
 Error codes (`error.code`): `start()`: `SESSION_EXISTS` (a stopped, interrupted or full session is
-stored), `ALREADY_RUNNING` (service alive), `NOT_VISIBLE`, `PERMISSION_DENIED`, `INVALID_OPTION`;
+stored), `ALREADY_RUNNING` (service alive), `NOT_VISIBLE`, `PERMISSION_DENIED`, `INVALID_OPTION` (non-positive or non-finite number, or `maxStoredLocations` outside 1 to 500000);
 `getLocations()`: `UNKNOWN_SESSION`; `clear()`: `SESSION_MISMATCH`, `RUNNING` (clearing when nothing
-is stored succeeds). After a process death the state is `interrupted`, never a stale `running`;
+is stored succeeds, even with a `sessionId`). After a process death the state is `interrupted`, never a stale `running`;
 read `getStatus()` when the app starts (no event is emitted). `stopReason` can also be
 `storage_error` (write failure: recording stops, data already written is kept).
 
@@ -41,7 +41,7 @@ as any other (the host app decides). `maxAccuracyMeters` drops imprecise positio
 `discardedCount`). Notification: `smallIcon`, `channelName`, `channelDescription` are optional; a
 tap on it brings the app back to the foreground.
 
-Storage: `maxStoredLocations` defaults to 50000 and accepts 1 to 500000. Measured with SQLite,
+Storage: `maxStoredLocations` defaults to 50000 and accepts 1 to 500000. Measured estimates with SQLite,
 100000 positions use about 11 MB (about 28 hours at one position per second).
 
 Delivery guarantees: positions are stored in order with a strictly increasing `seq`, delivered
