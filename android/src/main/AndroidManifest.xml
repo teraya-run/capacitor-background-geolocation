@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      Skeleton: no permission and no component yet.
+      The recording service will declare FOREGROUND_SERVICE and FOREGROUND_SERVICE_LOCATION,
+      and a non-exported service of type "location". It must never declare INTERNET or
+      ACCESS_BACKGROUND_LOCATION (enforced by scripts/check-manifest.mjs).
+    -->
+</manifest>
