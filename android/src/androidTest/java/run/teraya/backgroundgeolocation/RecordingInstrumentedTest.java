@@ -140,6 +140,7 @@ public class RecordingInstrumentedTest {
         String id = Recording.start(context, config, true);
         waitFor("service running", () -> LocationService.isActive() && "running".equals(Payloads.status(context).optString("state")));
         SystemClock.sleep(500);
+        assertTrue(!"inactive".equals(status("gps"))); // recording: ok, searching or disabled
         return id;
     }
 
@@ -212,6 +213,7 @@ public class RecordingInstrumentedTest {
         Recording.stop(context);
         assertEquals("stopped", status("state"));
         assertEquals("stop_call", status("stopReason"));
+        assertEquals("inactive", status("gps"));
         List<StoredLocation> all = readAll(id);
         assertEquals(12, all.size());
         long previousSeq = 0;
@@ -306,6 +308,7 @@ public class RecordingInstrumentedTest {
         }
         Recording.clear(context, id);
         assertEquals("idle", status("state"));
+        assertEquals("inactive", status("gps"));
         assertNotNull(start(config(null, 1000)));
     }
 
@@ -408,6 +411,7 @@ public class RecordingInstrumentedTest {
     public void phase2AfterTheProcessDiedTheSessionIsInterruptedAndTheDataIsKept() throws Exception {
         Assume.assumeTrue("verify".equals(phase()));
         assertEquals("interrupted", status("state"));
+        assertEquals("inactive", status("gps"));
         assertTrue(Payloads.status(context).isNull("stopReason"));
         assertEquals("4", status("storedCount"));
         String id = status("sessionId");

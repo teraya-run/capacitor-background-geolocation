@@ -129,7 +129,15 @@ export type TrackingState = 'idle' | 'running' | 'stopped' | 'interrupted';
 
 export type StopReason = 'stop_call' | 'notification' | 'permission_revoked' | 'overflow' | 'storage_error';
 
-export type GpsState = 'ok' | 'searching' | 'disabled';
+/**
+ * GPS reception of the recording.
+ * - `ok`: acceptable fixes are arriving.
+ * - `searching`: recording, but no acceptable fix for `gapThresholdMs` (at least 5 s), or none yet.
+ * - `disabled`: recording, but the GPS is switched off in the device settings.
+ * - `inactive`: no recording is running (`state` is `idle`, `stopped` or `interrupted`); the plugin
+ *   is not listening to the GPS and does not report the device's location setting.
+ */
+export type GpsState = 'ok' | 'searching' | 'disabled' | 'inactive';
 
 export interface Status {
   /**
@@ -148,7 +156,7 @@ export interface Status {
   startedAt: number | null;
   stoppedAt: number | null;
   stopReason: StopReason | null;
-  /** Meaningful while `running`; `searching` otherwise. */
+  /** See {@link GpsState}. Always `inactive` unless `state` is `running`. */
   gps: GpsState;
   storedCount: number;
   /** Positions not stored because of {@link StartOptions.maxAccuracyMeters}. */

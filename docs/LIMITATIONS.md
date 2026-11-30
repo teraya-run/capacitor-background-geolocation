@@ -34,8 +34,8 @@ user grants only approximate location, `start()` is refused (`PERMISSION_DENIED`
   `interrupted` (never as `running`) and its positions are kept. Read `getStatus()` when the
   app starts: no event is emitted for it. The service is never restarted by the system.
 - **GPS state**: `gps` is `ok` while fixes arrive, `searching` after `gapThresholdMs` (at least 5 s) without
-  any acceptable fix, `disabled` when the GPS is switched off in the settings. It is only
-  meaningful while `running`.
+  any acceptable fix, `disabled` when the GPS is switched off in the settings, and
+  `inactive` whenever no recording is running.
 - **Events** (`location`, `status`) are delivered only while the app is in the foreground. The
   stored positions never depend on them.
 - **Mock locations** are recorded and flagged (`isMock`); `isMock: false` is not proof of a

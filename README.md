@@ -70,6 +70,7 @@ can fall back to `navigator.geolocation`.
 - [Google Play requirements](docs/PLAY_POLICY.md) (your responsibility as the app publisher)
 - [Privacy](docs/PRIVACY.md)
 - [Local development with a host app](docs/DEVELOPMENT.md)
+- [Field test with the example app](docs/FIELD_TEST.md)
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 
 ## Built for TERAYA, shared as is

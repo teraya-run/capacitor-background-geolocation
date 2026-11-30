@@ -44,7 +44,7 @@ final class Payloads {
             o.put("startedAt", org.json.JSONObject.NULL);
             o.put("stoppedAt", org.json.JSONObject.NULL);
             o.put("stopReason", org.json.JSONObject.NULL);
-            o.put("gps", "searching");
+            o.put("gps", "inactive");
             o.put("storedCount", 0);
             o.put("discardedCount", 0);
             o.put("lastLocationTime", org.json.JSONObject.NULL);
@@ -57,7 +57,7 @@ final class Payloads {
         o.put("startedAt", s.startedAt);
         o.put("stoppedAt", s.stoppedAt == null ? org.json.JSONObject.NULL : s.stoppedAt);
         o.put("stopReason", s.stopReason == null ? org.json.JSONObject.NULL : s.stopReason);
-        o.put("gps", running ? LocationService.gpsState() : "searching");
+        o.put("gps", running ? LocationService.gpsState() : "inactive");
         o.put("storedCount", store.count(s.sessionId));
         o.put("discardedCount", running ? LocationService.discardedCount(s.discardedCount) : s.discardedCount);
         Long last = store.lastLocationTime(s.sessionId);
