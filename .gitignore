@@ -9,6 +9,7 @@ build/
 local.properties
 *.iml
 .idea/
+.vscode/
 captures/
 .cxx/
 
@@ -20,6 +21,15 @@ captures/
 keystore.properties
 google-services.json
 *.pem
+*.p12
+*.pfx
+*.key
+*.pepk
+
+# Build artefacts
+*.aab
+*.apk
+android/app/release/
 
 # Local tooling
 .claude/

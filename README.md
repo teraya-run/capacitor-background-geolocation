@@ -1,31 +1,84 @@
 # Capacitor Background Geolocation
 
-A Capacitor plugin for Android that keeps recording GPS positions while the screen
-is off or the WebView is suspended, using a foreground service and a local buffer.
-The host app reads the recorded positions back, in order and in batches.
+A Capacitor plugin for Android that keeps recording GPS positions while the screen is off or
+the WebView is suspended. A foreground service writes the positions into a bounded local
+buffer; the host app reads them back, in order, in batches.
 
-> **Status: work in progress. Nothing is usable yet.** This repository has just been
-> created; the plugin itself has not been written.
+> **Status: work in progress.** The public API is defined (see [docs/API.md](docs/API.md)) but
+> the native recording is **not implemented yet**: every native method currently answers
+> "unimplemented". Do not use this in an app yet.
 
-Planned design:
+## Design
 
-- Android first, Java, Capacitor 8.
-- A foreground service of type `location`, started from the visible app. No
-  `ACCESS_BACKGROUND_LOCATION` permission.
-- Positions recorded by the native side into a bounded local database, independent of
-  the WebView.
-- **No network access and no telemetry.** The plugin never sends a position anywhere.
+- Android first, Java, Capacitor 8 or newer. No iOS implementation.
+- A foreground service of type `location`, started from the visible app. The plugin never
+  requests `ACCESS_BACKGROUND_LOCATION`.
+- Positions are recorded natively and stored on the device, independently of the WebView, with
+  a strictly increasing sequence number as cursor. A GPS interruption starts a new *segment*;
+  positions are never interpolated.
+- **No network access and no telemetry.** The plugin never sends a position anywhere. See
+  [docs/PRIVACY.md](docs/PRIVACY.md).
+- No runtime dependency other than Capacitor itself.
 - No business logic: the plugin knows nothing about the app that uses it.
 
-Built for and used by [TERAYA](https://teraya.run).
+## Install
 
-## No support
+The package is not published on npm. Install it from GitHub, pinned to a full commit SHA:
 
-This code is shared as is, because we write it for our own needs. Contributions are
-welcome, but there is **no support commitment**, no roadmap for external users and no
-guaranteed response time. See [CONTRIBUTING.md](CONTRIBUTING.md).
+```sh
+npm install github:teraya-run/capacitor-background-geolocation#<full-40-character-commit-sha>
+npx cap sync android
+```
+
+Capacitor discovers the plugin from your `package.json` dependencies and adds its Android
+module to your project.
+
+## Usage (planned API)
+
+```ts
+import { TerayaBackgroundGeolocation } from '@teraya/capacitor-background-geolocation';
+
+await TerayaBackgroundGeolocation.requestPermissions();
+
+const { sessionId } = await TerayaBackgroundGeolocation.start({
+  notification: { title: 'Recording', text: 'Your track is being recorded', stopActionLabel: 'Stop' },
+});
+
+// When finished: stop first, then read everything, then clear.
+await TerayaBackgroundGeolocation.stop();
+let after = 0;
+for (;;) {
+  const batch = await TerayaBackgroundGeolocation.getLocations({ sessionId, after, limit: 500 });
+  batch.locations.forEach((location) => {
+    /* location.segment changes after a GPS interruption: do not join two segments */
+  });
+  after = batch.nextCursor;
+  if (!batch.hasMore) break;
+}
+
+await TerayaBackgroundGeolocation.clear({ sessionId });
+// start() rejects with SESSION_EXISTS while a session is stored: it never deletes data itself.
+```
+
+On the web the plugin has no implementation: every plugin method rejects as *unavailable* (no event is ever emitted), so you
+can fall back to `navigator.geolocation`.
+
+## Documentation
+
+- [API reference](docs/API.md)
+- [Android permissions and limitations](docs/LIMITATIONS.md) (device makers, Doze, forced stop)
+- [Google Play requirements](docs/PLAY_POLICY.md) (your responsibility as the app publisher)
+- [Privacy](docs/PRIVACY.md)
+- [Local development with a host app](docs/DEVELOPMENT.md)
+- [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
+
+## Built for TERAYA, shared as is
+
+Built for and used by [TERAYA](https://teraya.run). The code is shared as is, because we write
+it for our own needs. Contributions are welcome, but there is **no support commitment**, no
+roadmap for external users and no guaranteed response time.
 
 ## License and trademark
 
-The code is released under the [MIT License](LICENSE). The license covers the code only:
-it grants **no right to use the TERAYA name or logo**.
+The code is released under the [MIT License](LICENSE). The license covers the code only: it
+grants **no right to use the TERAYA name or logo**.
