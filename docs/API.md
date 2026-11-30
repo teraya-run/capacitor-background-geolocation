@@ -23,8 +23,17 @@ session is still stored (stopped, interrupted or full) it rejects with the code 
 and the host app must read the positions (`getLocations`) then delete them (`clear`) itself.
 `stop()` keeps the positions. Only `clear()` deletes them.
 
-Error codes of a rejected `start()`: `SESSION_EXISTS`, `ALREADY_RUNNING`, `NOT_VISIBLE`,
-`PERMISSION_DENIED`, `INVALID_OPTION`.
+Error codes (`error.code`): `start()`: `SESSION_EXISTS` (a stopped, interrupted or full session is
+stored), `ALREADY_RUNNING` (service alive), `NOT_VISIBLE`, `PERMISSION_DENIED`, `INVALID_OPTION`;
+`getLocations()`: `UNKNOWN_SESSION`; `clear()`: `SESSION_MISMATCH`, `RUNNING` (clearing when nothing
+is stored succeeds). After a process death the state is `interrupted`, never a stale `running`;
+read `getStatus()` when the app starts (no event is emitted). `stopReason` can also be
+`storage_error` (write failure: recording stops, data already written is kept).
+
+Recommended end of a recording: `stop()`, read everything with `getLocations()`, then
+`clear({ sessionId })`. After `SESSION_EXISTS`: `getStatus()`, read that session, `clear()`, retry.
+`isMock: false` is not proof of a genuine position. Maximum storage: 500000 positions is about
+55 MB (about 140 hours at one position per second).
 
 Position data: `elapsedRealtimeMs` is a monotonic clock (immune to system clock changes, reset
 at reboot) to compute intervals; `isMock` flags simulated positions, which the plugin records

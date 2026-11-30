@@ -44,7 +44,8 @@ const { sessionId } = await TerayaBackgroundGeolocation.start({
   notification: { title: 'Recording', text: 'Your track is being recorded', stopActionLabel: 'Stop' },
 });
 
-// Later, for example when the app comes back to the foreground:
+// When finished: stop first, then read everything, then clear.
+await TerayaBackgroundGeolocation.stop();
 let after = 0;
 for (;;) {
   const batch = await TerayaBackgroundGeolocation.getLocations({ sessionId, after, limit: 500 });
@@ -55,8 +56,8 @@ for (;;) {
   if (!batch.hasMore) break;
 }
 
-await TerayaBackgroundGeolocation.stop();
-await TerayaBackgroundGeolocation.clear();
+await TerayaBackgroundGeolocation.clear({ sessionId });
+// start() rejects with SESSION_EXISTS while a session is stored: it never deletes data itself.
 ```
 
 On the web the plugin has no implementation: every plugin method rejects as *unavailable* (no event is ever emitted), so you

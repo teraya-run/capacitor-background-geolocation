@@ -49,10 +49,12 @@ export interface StartOptions {
   /**
    * Positions whose horizontal accuracy is worse (greater) than this value, in meters, are
    * not stored; they are only counted in {@link Status.discardedCount}. No filter when omitted.
-   * Simulated (mock) positions are never filtered out by the plugin: see {@link Location.isMock}.
+   * Distances and gaps are measured between stored positions: a discarded position neither resets
+   * `gapThresholdMs` nor moves the `minDistanceMeters` reference. Simulated (mock) positions are never filtered out by the plugin: see {@link Location.isMock}.
    */
   maxAccuracyMeters?: number;
   /**
+   * Numeric options must be positive, otherwise `start()` rejects with `INVALID_OPTION`.
    * Maximum number of positions kept in the buffer, from 1 to 500000 (out-of-range values
    * reject `start()`). When reached, recording stops and `overflow` is reported. Nothing is
    * overwritten. At 1 position per second, 100000 positions cover about 28 hours and use about
@@ -70,14 +72,15 @@ export interface Location {
    * Never draw a line, or compute a distance, across two segments.
    */
   segment: number;
-  /** Time of the GPS fix, in milliseconds since the Unix epoch (UTC), as reported by the GPS. */
+  /** Time of the GPS fix, in milliseconds since the Unix epoch (UTC) (`Location.getTime()`). Not guaranteed increasing: only `seq` is. */
   time: number;
   latitude: number;
   longitude: number;
   /**
    * Monotonic time of the fix, in milliseconds since the device booted (Android
    * `elapsedRealtimeNanos`). Unlike `time`, it is not affected by clock changes: use it to
-   * compute intervals and speeds between two positions of the same session.
+   * compute intervals and speeds between two positions of the same session. Reset at reboot, but a
+   * session never spans a reboot: compare values within one session only.
    */
   elapsedRealtimeMs: number;
   /** Horizontal accuracy, in meters. */
@@ -88,30 +91,48 @@ export interface Location {
   /** Bearing in degrees, 0 to 360. */
   bearing: number | null;
   /**
-   * True when Android flags the position as simulated (mock location), false when it does not,
-   * null when the information is unavailable. The plugin records mock positions as any other:
-   * the host app decides what to do with them.
+   * `true` when Android reports the fix as coming from a mock location provider
+   * (`isFromMockProvider()` on Android 7-11, `isMock()` on Android 12+). `false` only means
+   * Android did not flag it: it is **not** proof that the position is genuine (rooted or hooked
+   * devices are not detected). `null` if the platform gave no information. The plugin records
+   * mock positions like any other: the host app decides what to do with them.
    */
   isMock: boolean | null;
 }
 
-/** Codes of the errors a rejected `start()` carries in `error.code`. */
-export type StartErrorCode =
-  'SESSION_EXISTS' | 'ALREADY_RUNNING' | 'NOT_VISIBLE' | 'PERMISSION_DENIED' | 'INVALID_OPTION';
+/**
+ * Codes of rejected calls, in `error.code` (Capacitor `call.reject(message, code)`). On the web
+ * every method rejects with Capacitor's `UNAVAILABLE`.
+ * - `start()`: SESSION_EXISTS, ALREADY_RUNNING, NOT_VISIBLE, PERMISSION_DENIED, INVALID_OPTION.
+ * - `getLocations()`: UNKNOWN_SESSION.
+ * - `clear()`: SESSION_MISMATCH, RUNNING. Clearing when nothing is stored succeeds.
+ */
+export type ErrorCode =
+  | 'SESSION_EXISTS'
+  | 'ALREADY_RUNNING'
+  | 'NOT_VISIBLE'
+  | 'PERMISSION_DENIED'
+  | 'INVALID_OPTION'
+  | 'UNKNOWN_SESSION'
+  | 'SESSION_MISMATCH'
+  | 'RUNNING';
 
 export type TrackingState = 'idle' | 'running' | 'stopped' | 'interrupted';
 
-export type StopReason = 'stop_call' | 'notification' | 'permission_revoked' | 'overflow';
+export type StopReason = 'stop_call' | 'notification' | 'permission_revoked' | 'overflow' | 'storage_error';
 
 export type GpsState = 'ok' | 'searching' | 'disabled';
 
 export interface Status {
   /**
-   * - `idle`: no session since the app data was last cleared.
+   * - `idle`: no session is stored (never started, or deleted by `clear()`).
    * - `running`: recording.
    * - `stopped`: stopped on purpose (see `stopReason`); the positions are still stored.
-   * - `interrupted`: the system ended the process without a stop (`stopReason` is then null);
-   *   the positions recorded so far are still stored.
+   * - `interrupted`: the process ended while recording (force stop, system kill, crash, reboot).
+   *   Detected when the plugin is loaded again, never reported as `running` unless the service is
+   *   alive in the current process. `stopReason` and `stoppedAt` are null; the positions recorded
+   *   so far are still stored. The system never restarts the service by itself. No event is emitted
+   *   for it: read {@link getStatus} when the app starts.
    */
   state: TrackingState;
   sessionId: string | null;
@@ -165,7 +186,7 @@ export interface TerayaBackgroundGeolocationPlugin {
    * with the code `SESSION_EXISTS`. The host app must read it with {@link getLocations}, then
    * delete it with {@link clear}.
    *
-   * Rejects (see {@link StartErrorCode}) when the app is not visible (Android forbids starting a
+   * Rejects (see {@link ErrorCode}) when the app is not visible (Android forbids starting a
    * location service from the background), when the location permission is missing, when a
    * session is already running or stored, or when an option is out of range.
    */

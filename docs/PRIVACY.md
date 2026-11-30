@@ -17,3 +17,9 @@ obligations towards its users.
   cloud backup for this data (the data lives in the app's private storage).
 - What the host app does with the positions afterwards (for example sending them to a server)
   is its own responsibility and must be described in its privacy policy.
+
+The positions live in a SQLite database in the app's private storage. They are deleted by
+`clear()`, by uninstalling the app, or by "Clear storage" in the Android settings. The host app
+should exclude that database from Android cloud backup (`data_extraction_rules.xml` on Android 12+,
+`full_backup_content.xml` before); the exact file name will be documented with the native
+implementation.
