@@ -69,7 +69,7 @@ export interface StartOptions {
 }
 
 export interface Location {
-  /** Strictly increasing sequence number, never reused (not even across sessions). Use it as the cursor of {@link TerayaBackgroundGeolocationPlugin.getLocations}. */
+  /** Strictly increasing sequence number, never reused for the data of this app installation (not even across sessions; clearing the app data restarts it, so key your cursors by `sessionId` too). Use it as the cursor of {@link TerayaBackgroundGeolocationPlugin.getLocations}. */
   seq: number;
   sessionId: string;
   /**

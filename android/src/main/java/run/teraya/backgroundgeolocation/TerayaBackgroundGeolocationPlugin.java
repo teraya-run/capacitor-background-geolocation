@@ -29,26 +29,26 @@ import org.json.JSONException;
 public class TerayaBackgroundGeolocationPlugin extends Plugin {
 
     private volatile boolean visible;
+    private EventBridge.Listener listener;
 
     @Override
     public void load() {
-        EventBridge.setListener(
-            new EventBridge.Listener() {
-                @Override
-                public void onLocation(JSObject location) {
-                    if (hasListeners("location")) {
-                        notifyListeners("location", location);
-                    }
-                }
-
-                @Override
-                public void onStatus(JSObject status) {
-                    if (hasListeners("status")) {
-                        notifyListeners("status", status);
-                    }
+        listener = new EventBridge.Listener() {
+            @Override
+            public void onLocation(JSObject location) {
+                if (hasListeners("location")) {
+                    notifyListeners("location", location);
                 }
             }
-        );
+
+            @Override
+            public void onStatus(JSObject status) {
+                if (hasListeners("status")) {
+                    notifyListeners("status", status);
+                }
+            }
+        };
+        EventBridge.setListener(listener);
     }
 
     @Override
@@ -63,7 +63,7 @@ public class TerayaBackgroundGeolocationPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        EventBridge.setListener(null);
+        EventBridge.clearListener(listener);
     }
 
     // ---- Permissions -------------------------------------------------------------------
@@ -156,7 +156,7 @@ public class TerayaBackgroundGeolocationPlugin extends Plugin {
     @PluginMethod
     public void stop(PluginCall call) {
         try {
-            Recording.stop();
+            Recording.stop(getContext());
             call.resolve(Payloads.status(getContext()));
         } catch (StorageException e) {
             call.reject("Storage error: " + e.getMessage(), "STORAGE_ERROR");

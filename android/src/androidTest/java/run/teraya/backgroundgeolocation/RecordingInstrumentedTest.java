@@ -61,7 +61,7 @@ public class RecordingInstrumentedTest {
         store = LocationStore.get(context);
         // A previous failed test may have left a session: tests start from a clean device.
         if (!"verify".equals(phase())) {
-            LocationService.stopRecording("stop_call");
+            LocationService.stopRecording(context, "stop_call");
             store.clear();
         }
         shell("appops set " + context.getPackageName() + " android:mock_location allow");
@@ -104,7 +104,7 @@ public class RecordingInstrumentedTest {
     @After
     public void tearDown() throws Exception {
         try {
-            LocationService.stopRecording("stop_call");
+            LocationService.stopRecording(context, "stop_call");
             lm.removeTestProvider(LocationManager.GPS_PROVIDER);
         } catch (RuntimeException ignored) {
             // already gone
@@ -209,7 +209,7 @@ public class RecordingInstrumentedTest {
         shell("input keyevent KEYCODE_SLEEP");
         SystemClock.sleep(1500);
         pushMany(12, 5);
-        Recording.stop();
+        Recording.stop(context);
         assertEquals("stopped", status("state"));
         assertEquals("stop_call", status("stopReason"));
         List<StoredLocation> all = readAll(id);
@@ -232,7 +232,7 @@ public class RecordingInstrumentedTest {
         shell("input keyevent KEYCODE_HOME");
         SystemClock.sleep(1000);
         pushMany(5, 5);
-        Recording.stop();
+        Recording.stop(context);
         assertEquals(5, readAll(id).size());
     }
 
@@ -241,7 +241,7 @@ public class RecordingInstrumentedTest {
         String id = start(config(20.0, 1000));
         pushMany(4, 5);
         pushMany(3, 80);
-        Recording.stop();
+        Recording.stop(context);
         assertEquals(4, readAll(id).size());
         assertEquals("3", status("discardedCount"));
     }
@@ -252,7 +252,7 @@ public class RecordingInstrumentedTest {
         pushMany(3, 5);
         SystemClock.sleep(4500); // longer than the 3 s gap threshold
         pushMany(3, 5);
-        Recording.stop();
+        Recording.stop(context);
         List<StoredLocation> all = readAll(id);
         assertEquals(6, all.size());
         assertEquals(0, all.get(2).segment);
@@ -274,7 +274,7 @@ public class RecordingInstrumentedTest {
     public void nothingIsCollectedAfterStop() throws Exception {
         String id = start(config(null, 1000));
         pushMany(3, 5);
-        Recording.stop();
+        Recording.stop(context);
         pushMany(5, 5);
         assertEquals(3, readAll(id).size());
         assertFalse(LocationService.isActive());
@@ -290,7 +290,7 @@ public class RecordingInstrumentedTest {
         } catch (Recording.ApiException e) {
             assertEquals("ALREADY_RUNNING", e.code);
         }
-        Recording.stop();
+        Recording.stop(context);
         try {
             Recording.start(context, config(null, 1000), true);
             fail("SESSION_EXISTS expected");
@@ -354,6 +354,44 @@ public class RecordingInstrumentedTest {
         assertEquals("stopped", status("state"));
         assertEquals("storage_error", status("stopReason"));
         assertEquals(2, readAll(id).size());
+    }
+
+    @Test
+    public void stopRightAfterStartIsNeverLost() throws Exception {
+        String id = Recording.start(context, config(null, 1000), true);
+        Recording.stop(context); // before the service took the session over
+        waitFor("not active", () -> !LocationService.isActive());
+        SystemClock.sleep(1500);
+        assertEquals("stopped", status("state"));
+        assertEquals("stop_call", status("stopReason"));
+        push(5);
+        SystemClock.sleep(1500);
+        assertEquals(0, readAll(id).size()); // nothing recorded after the stop
+    }
+
+    @Test
+    public void stopClearStartBackToBackStartsAWorkingNewSession() throws Exception {
+        String first = start(config(null, 1000));
+        pushMany(2, 5);
+        Recording.stop(context);
+        Recording.clear(context, first);
+        String second = Recording.start(context, config(null, 1000), true);
+        waitFor("running", () -> "running".equals(status("state")));
+        SystemClock.sleep(800);
+        pushMany(3, 5);
+        Recording.stop(context);
+        assertEquals(3, readAll(second).size());
+    }
+
+    @Test
+    public void goingToTheBackgroundRightAfterStartKeepsRecording() throws Exception {
+        String id = Recording.start(context, config(null, 1000), true);
+        shell("input keyevent KEYCODE_HOME");
+        waitFor("running", () -> "running".equals(status("state")));
+        SystemClock.sleep(800);
+        pushMany(3, 5);
+        Recording.stop(context);
+        assertEquals(3, readAll(id).size());
     }
 
     // ---- process death: two instrumentation runs, driven by scripts/device-test.mjs --------

@@ -193,6 +193,18 @@ public class LocationStoreTest {
     }
 
     @Test
+    public void abortStartRemovesOnlyASessionThatNeverRecorded() {
+        store.createSession("empty", 1L, config);
+        store.abortStart("empty");
+        assertNull(store.getSession());
+        store.createSession("used", 2L, config);
+        store.insert("used", 0, fix(0));
+        store.abortStart("used");
+        assertEquals("used", store.getSession().sessionId);
+        assertEquals(1, store.count("used"));
+    }
+
+    @Test
     public void clearIsTheOnlyDeletionOfTheStore() {
         for (java.lang.reflect.Method m : LocationStore.class.getDeclaredMethods()) {
             String name = m.getName().toLowerCase();

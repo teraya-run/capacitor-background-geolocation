@@ -32,14 +32,10 @@ if (!/\tdevice\b/.test(devices)) {
 }
 
 console.log('== Installing the plugin test APKs');
-const gradle = run(
-  windows ? '.\\gradlew.bat' : './gradlew',
-  ['installDebug', 'installDebugAndroidTest', '--no-daemon'],
-  {
-    cwd: 'android',
-    stdio: 'inherit',
-  },
-);
+const gradle = run(windows ? '.\\gradlew.bat' : './gradlew', ['installDebugAndroidTest', '--no-daemon'], {
+  cwd: 'android',
+  stdio: 'inherit',
+});
 if (gradle.status !== 0) process.exit(gradle.status ?? 1);
 
 const runner = 'run.teraya.backgroundgeolocation.test/androidx.test.runner.AndroidJUnitRunner';

@@ -63,13 +63,13 @@ final class Recording {
                     store.createSession(sessionId, System.currentTimeMillis(), config);
                     ContextCompat.startForegroundService(context, new Intent(context, LocationService.class));
                 } catch (SecurityException e) {
-                    rollback(store);
+                    rollback(store, sessionId);
                     throw new ApiException("PERMISSION_DENIED", "The system refused to start the location service");
                 } catch (IllegalStateException e) {
-                    rollback(store); // Android 12+: starting from the background is forbidden
+                    rollback(store, sessionId); // Android 12+: starting from the background is forbidden
                     throw new ApiException("NOT_VISIBLE", "The system refused to start the service from the background");
                 } catch (RuntimeException e) {
-                    rollback(store);
+                    rollback(store, sessionId);
                     throw e;
                 }
                 return sessionId;
@@ -80,17 +80,17 @@ final class Recording {
         }
     }
 
-    private static void rollback(LocationStore store) {
+    private static void rollback(LocationStore store, String sessionId) {
         LocationService.setActive(false);
         try {
-            store.clear(); // the session just created: there was none before
+            store.abortStart(sessionId); // only the session just created, which never recorded
         } catch (RuntimeException ignored) {
             // reported as interrupted at the next status read
         }
     }
 
-    static void stop() {
-        LocationService.stopRecording("stop_call");
+    static void stop(Context context) {
+        LocationService.stopRecording(context, "stop_call");
     }
 
     /** Reads a batch. {@code limit} is clamped to 1..1000. */

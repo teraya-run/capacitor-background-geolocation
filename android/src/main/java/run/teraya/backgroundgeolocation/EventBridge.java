@@ -24,6 +24,13 @@ final class EventBridge {
         listener = value;
     }
 
+    /** Removes the listener only if it is still the given one (a newer plugin instance keeps its own). */
+    static synchronized void clearListener(Listener expected) {
+        if (listener == expected) {
+            listener = null;
+        }
+    }
+
     static void emitLocation(StoredLocation location) {
         Listener l = listener;
         if (l != null) {

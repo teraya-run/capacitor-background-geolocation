@@ -27,6 +27,11 @@ import androidx.core.content.ContextCompat;
  * Foreground service (type location) that records GPS fixes into the local store, independently
  * of the WebView. Started from the visible app by the plugin; never restarted by the system
  * (START_NOT_STICKY); never started at boot.
+ *
+ * <p>Start/stop hand-off: the plugin marks the process active and stores the running session,
+ * then asks Android to start this service, which only begins recording later on the main thread.
+ * {@link #STATE_LOCK} makes "the session is still running" and "this service takes it over" one
+ * atomic step, so a stop requested in between is never lost.
  */
 public class LocationService extends Service implements LocationListener {
 
@@ -35,9 +40,13 @@ public class LocationService extends Service implements LocationListener {
     private static final int NOTIFICATION_ID = 7296;
     private static final long TICK_MS = 5000;
 
+    /** Guards the hand-off between the plugin, the system and the service (never held while recording). */
+    static final Object STATE_LOCK = new Object();
+
     private static volatile boolean active;
     private static volatile LocationService instance;
     private static volatile String gpsState = "searching";
+    private static volatile Context appContext;
 
     /** True from the moment a session is being started until it ended, in this process. */
     static boolean isActive() {
@@ -61,14 +70,26 @@ public class LocationService extends Service implements LocationListener {
         return r == null ? stored : r.discarded();
     }
 
-    /** Stops the recording service of this process, if any. Returns false when none was alive. */
-    static boolean stopRecording(String reason) {
-        LocationService s = instance;
-        if (s == null) {
-            return false;
+    /**
+     * Stops the recording of this process. When the service has not taken the session over yet,
+     * the session is marked stopped here and the service gives up when it starts.
+     */
+    static void stopRecording(Context context, String reason) {
+        synchronized (STATE_LOCK) {
+            LocationService s = instance;
+            if (s != null) {
+                s.finish(reason);
+                return;
+            }
+            if (active) {
+                LocationStore store = LocationStore.get(context);
+                SessionInfo session = store.getSession();
+                if (session != null && SessionInfo.RUNNING.equals(session.state)) {
+                    store.markStopped(session.sessionId, reason, System.currentTimeMillis(), 0);
+                }
+                setActive(false);
+            }
         }
-        s.finish(reason);
-        return true;
     }
 
     private final Object lock = new Object();
@@ -78,7 +99,8 @@ public class LocationService extends Service implements LocationListener {
     private Handler handler;
     private SessionInfo session;
     private Recorder recorder;
-    private boolean finished;
+    private boolean finished = true;
+    private int savedDiscarded;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -94,7 +116,10 @@ public class LocationService extends Service implements LocationListener {
                     finishLocked("permission_revoked");
                     return;
                 }
-                store.saveDiscardedCount(session.sessionId, recorder.discarded());
+                if (recorder.discarded() != savedDiscarded) {
+                    savedDiscarded = recorder.discarded();
+                    store.saveDiscardedCount(session.sessionId, savedDiscarded);
+                }
                 refreshGpsState();
                 handler.postDelayed(this, TICK_MS);
             }
@@ -109,25 +134,46 @@ public class LocationService extends Service implements LocationListener {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         store = LocationStore.get(this);
+        appContext = getApplicationContext();
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            if (!stopRecording("notification")) {
+            stopRecording(this, "notification");
+            if (instance == null) {
                 stopSelf();
             }
             return START_NOT_STICKY;
         }
-        if (recorder != null) {
-            return START_NOT_STICKY; // already recording
-        }
         SessionInfo s = null;
-        try {
-            s = store.getSession();
-        } catch (StorageException e) {
-            // handled below as "nothing to record"
+        boolean alreadyRecording;
+        synchronized (STATE_LOCK) {
+            alreadyRecording = instance == this && !finished;
+            if (!alreadyRecording) {
+                try {
+                    s = store.getSession();
+                } catch (StorageException e) {
+                    // handled below as "nothing to record"
+                }
+                boolean valid = s != null && SessionInfo.RUNNING.equals(s.state) && active;
+                if (valid) {
+                    prepare(s);
+                    instance = this;
+                } else {
+                    s = null;
+                }
+            }
         }
-        boolean valid = s != null && SessionInfo.RUNNING.equals(s.state) && active;
-        // startForeground must always be called after startForegroundService, even to give up.
-        showForeground(valid ? s.config : null);
-        if (!valid) {
+        // startForeground must always follow startForegroundService, even to give up.
+        try {
+            showForeground(s == null ? null : s.config);
+        } catch (RuntimeException e) {
+            // Android 12+: not allowed from the background; Android 14+: no longer eligible for
+            // while-in-use location. The recording could not run: report it as interrupted.
+            giveUp(s);
+            return START_NOT_STICKY;
+        }
+        if (alreadyRecording) {
+            return START_NOT_STICKY;
+        }
+        if (s == null) {
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -135,16 +181,52 @@ public class LocationService extends Service implements LocationListener {
         return START_NOT_STICKY;
     }
 
-    private void begin(SessionInfo s) {
-        session = s;
-        int already = store.count(s.sessionId);
-        recorder = new Recorder(s.config, store, s.sessionId, already);
-        thread = new HandlerThread("teraya-bg-geolocation");
-        thread.start();
-        handler = new Handler(thread.getLooper());
-        locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-        instance = this;
+    /** Resets the per-session state; the system may reuse this service object. */
+    private void prepare(SessionInfo s) {
         synchronized (lock) {
+            session = s;
+            recorder = new Recorder(s.config, store, s.sessionId, 0);
+            finished = false;
+            savedDiscarded = 0;
+        }
+    }
+
+    private void giveUp(SessionInfo s) {
+        synchronized (lock) {
+            finished = true;
+        }
+        synchronized (STATE_LOCK) {
+            if (s != null) {
+                try {
+                    store.markInterrupted(s.sessionId);
+                } catch (RuntimeException ignored) {
+                    // stays "running" on disk: reported as interrupted at the next status read
+                }
+            }
+            setActive(false);
+            if (instance == this) {
+                instance = null;
+            }
+        }
+        stopSelf();
+        EventBridge.emitStatus(this);
+    }
+
+    private void begin(SessionInfo s) {
+        synchronized (lock) {
+            if (finished) {
+                return; // stopped between the hand-off and now
+            }
+            thread = new HandlerThread("teraya-bg-geolocation");
+            thread.start();
+            handler = new Handler(thread.getLooper());
+            locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            try {
+                recorder = new Recorder(s.config, store, s.sessionId, store.count(s.sessionId));
+            } catch (StorageException e) {
+                finishLocked("storage_error");
+                return;
+            }
             try {
                 locationManager.requestLocationUpdates(
                     LocationManager.GPS_PROVIDER,
@@ -179,7 +261,7 @@ public class LocationService extends Service implements LocationListener {
             channel.setShowBadge(false);
             nm.createNotificationChannel(channel);
         }
-        int icon = R_icon(config == null ? null : config.smallIcon);
+        int icon = iconResource(config == null ? null : config.smallIcon);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(icon)
             .setContentTitle(title)
@@ -206,7 +288,7 @@ public class LocationService extends Service implements LocationListener {
     }
 
     /** The host app's drawable named {@code name}, else the plugin's generic icon. */
-    private int R_icon(String name) {
+    private int iconResource(String name) {
         if (name != null) {
             int id = getResources().getIdentifier(name, "drawable", getPackageName());
             if (id == 0) {
@@ -291,7 +373,9 @@ public class LocationService extends Service implements LocationListener {
         }
         finished = true;
         try {
-            locationManager.removeUpdates(this);
+            if (locationManager != null) {
+                locationManager.removeUpdates(this);
+            }
         } catch (RuntimeException e) {
             // already released
         }
@@ -308,7 +392,13 @@ public class LocationService extends Service implements LocationListener {
             }
         }
         setActive(false);
-        instance = null;
+        if (instance == this) {
+            instance = null;
+        }
+        if (thread != null) {
+            thread.quitSafely();
+            thread = null;
+        }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         stopSelf();
         EventBridge.emitStatus(this);
@@ -320,18 +410,23 @@ public class LocationService extends Service implements LocationListener {
             if (!finished && session != null) {
                 finished = true;
                 try {
-                    locationManager.removeUpdates(this);
+                    if (locationManager != null) {
+                        locationManager.removeUpdates(this);
+                    }
                     store.markInterrupted(session.sessionId);
                 } catch (RuntimeException e) {
                     // nothing more can be done
                 }
                 setActive(false);
-                instance = null;
+                if (instance == this) {
+                    instance = null;
+                }
                 EventBridge.emitStatus(this);
             }
-        }
-        if (thread != null) {
-            thread.quitSafely();
+            if (thread != null) {
+                thread.quitSafely();
+                thread = null;
+            }
         }
         super.onDestroy();
     }

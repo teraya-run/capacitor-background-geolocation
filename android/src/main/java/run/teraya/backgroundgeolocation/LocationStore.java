@@ -34,6 +34,27 @@ final class LocationStore extends SQLiteOpenHelper implements LocationRepository
         }
     }
 
+    /**
+     * Android's default corruption handler deletes the database file. Positions are never deleted
+     * by the plugin, so the corrupt file is renamed and kept, and a fresh database is created.
+     */
+    private static final class KeepCorruptFile implements DatabaseErrorHandler {
+
+        @Override
+        public void onCorruption(SQLiteDatabase db) {
+            String path = db.getPath();
+            try {
+                db.close();
+            } catch (RuntimeException ignored) {
+                // already closed
+            }
+            if (path != null && !":memory:".equals(path)) {
+                File file = new File(path);
+                file.renameTo(new File(path + ".corrupt-" + System.currentTimeMillis()));
+            }
+        }
+    }
+
     private static LocationStore shared;
 
     /** The store of the app (one connection per process). */
@@ -77,7 +98,12 @@ final class LocationStore extends SQLiteOpenHelper implements LocationRepository
             SQLiteDatabase.CursorFactory factory,
             DatabaseErrorHandler errorHandler
         ) {
-            return SQLiteDatabase.openDatabase(getDatabasePath(name).getPath(), factory, SQLiteDatabase.CREATE_IF_NECESSARY, errorHandler);
+            return SQLiteDatabase.openDatabase(
+                getDatabasePath(name).getPath(),
+                factory,
+                SQLiteDatabase.CREATE_IF_NECESSARY,
+                errorHandler != null ? errorHandler : new KeepCorruptFile()
+            );
         }
     }
 
@@ -95,6 +121,7 @@ final class LocationStore extends SQLiteOpenHelper implements LocationRepository
                 " time INTEGER NOT NULL, elapsed_ms INTEGER NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL," +
                 " accuracy REAL NOT NULL, altitude REAL, speed REAL, bearing REAL, is_mock INTEGER)"
         );
+        db.execSQL("CREATE INDEX location_session_seq ON location (session_id, seq)");
     }
 
     @Override
@@ -200,7 +227,7 @@ final class LocationStore extends SQLiteOpenHelper implements LocationRepository
     }
 
     @Override
-    public long insert(String sessionId, int segment, Fix fix) {
+    public synchronized long insert(String sessionId, int segment, Fix fix) {
         ContentValues v = new ContentValues();
         v.put("session_id", sessionId);
         v.put("segment", segment);
@@ -287,8 +314,8 @@ final class LocationStore extends SQLiteOpenHelper implements LocationRepository
      */
     synchronized void clear() {
         SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
         try {
-            db.beginTransaction();
             db.delete("location", null, null);
             db.delete("session", null, null);
             db.setTransactionSuccessful();
@@ -296,6 +323,21 @@ final class LocationStore extends SQLiteOpenHelper implements LocationRepository
             throw new StorageException("Cannot clear the data", e);
         } finally {
             db.endTransaction();
+        }
+    }
+
+    /**
+     * Undoes a start() that never reached the service: removes the session row of a session that
+     * has recorded nothing. Never touches stored positions.
+     */
+    synchronized void abortStart(String sessionId) {
+        try {
+            getWritableDatabase().execSQL(
+                "DELETE FROM session WHERE session_id = ? AND NOT EXISTS (SELECT 1 FROM location WHERE session_id = ?)",
+                new String[] { sessionId, sessionId }
+            );
+        } catch (SQLiteException e) {
+            throw new StorageException("Cannot abort the start", e);
         }
     }
 

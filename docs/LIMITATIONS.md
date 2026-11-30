@@ -33,7 +33,7 @@ user grants only approximate location, `start()` is refused (`PERMISSION_DENIED`
 - **Process death**: after a crash, a system kill or a reboot, the stored session is reported as
   `interrupted` (never as `running`) and its positions are kept. Read `getStatus()` when the
   app starts: no event is emitted for it. The service is never restarted by the system.
-- **GPS state**: `gps` is `ok` while fixes arrive, `searching` after `gapThresholdMs` without
+- **GPS state**: `gps` is `ok` while fixes arrive, `searching` after `gapThresholdMs` (at least 5 s) without
   any acceptable fix, `disabled` when the GPS is switched off in the settings. It is only
   meaningful while `running`.
 - **Events** (`location`, `status`) are delivered only while the app is in the foreground. The
@@ -43,7 +43,10 @@ user grants only approximate location, `start()` is refused (`PERMISSION_DENIED`
 - **Storage**: the database is in the app's "no backup" directory (excluded from cloud backup
   and device transfer). About 11 MB per 100000 positions. A write failure stops the recording
   (`stopReason: storage_error`); what was already written is kept.
-- **Notification tap** brings the app's launcher activity to the front.
+- **Notification tap** brings the app's launcher activity to the front. On Android 14+ the user can swipe the notification away: recording continues, and the user can still stop it from the system's active-apps list (the session is then reported as `interrupted`).
+- **Permission revoked** while recording: Android normally kills the app process, so the session is reported as `interrupted`; `stopReason: permission_revoked` is only seen when the permission disappears without the process being killed.
+- **Corrupt database**: the plugin never deletes positions; a corrupt database file is renamed (`.corrupt-<time>`) next to the original and a new empty one is created.
+- **Start refused by the system** (the app left the foreground before the service started, or Android 14 no longer allows location access): the session is reported as `interrupted` with no position.
 
 ## What the plugin cannot guarantee
 
