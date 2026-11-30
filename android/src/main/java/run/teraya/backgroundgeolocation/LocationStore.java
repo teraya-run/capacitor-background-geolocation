@@ -49,7 +49,6 @@ final class LocationStore extends SQLiteOpenHelper implements LocationRepository
                 // already closed
             }
             if (path != null && !":memory:".equals(path)) {
-                File file = new File(path);
                 String suffix = ".corrupt-" + System.currentTimeMillis();
                 for (String extra : new String[] { "", "-wal", "-shm", "-journal" }) {
                     File part = new File(path + extra);
