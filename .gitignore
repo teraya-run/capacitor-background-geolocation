@@ -1,0 +1,28 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.gradle/
+*.tgz
+
+# Android local files
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+
+# Secrets and signing material: never belong in this repository
+.env
+.env.*
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+*.pem
+
+# Local tooling
+.claude/
+*.log
+.DS_Store
+Thumbs.db
