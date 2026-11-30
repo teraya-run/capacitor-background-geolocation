@@ -2,4 +2,6 @@ dist
 node_modules
 android/build
 android/.gradle
+example/android
+example/node_modules
 docs/API.md

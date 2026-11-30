@@ -120,6 +120,7 @@
           maxAccuracyMeters: 50,
         });
         sessionId = r.sessionId;
+        window.lastLocations = null;
         show('analysis', 'Started. Lock the phone and go. Session ' + sessionId);
         refresh();
       });
@@ -130,6 +131,7 @@
       });
       $('clear').onclick = guard(async () => {
         await P.clear();
+        window.lastLocations = null;
         sessionId = null;
         show('analysis', 'Cleared.');
         refresh();

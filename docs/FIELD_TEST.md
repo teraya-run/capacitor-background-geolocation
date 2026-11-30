@@ -61,5 +61,6 @@ Run the test once without these settings to see what the phone does by default, 
 
 ## Getting the raw data (optional)
 
-`adb shell run-as run.example.bgtest cat no_backup/teraya_bg_geolocation.db > track.db` (debug build only),
-then open it with any SQLite viewer.
+`adb exec-out run-as run.example.bgtest cat no_backup/teraya_bg_geolocation.db > track.db` (debug build only;
+run it from cmd or Git Bash, PowerShell corrupts binary output), then open it with any SQLite viewer.
+A track is personal data: do not paste a real one in a public issue.

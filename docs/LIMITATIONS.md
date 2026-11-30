@@ -45,7 +45,7 @@ user grants only approximate location, `start()` is refused (`PERMISSION_DENIED`
   (`stopReason: storage_error`); what was already written is kept.
 - **Notification tap** brings the app's launcher activity to the front. On Android 14+ the user can swipe the notification away: recording continues, and the user can still stop it from the system's active-apps list (the session is then reported as `interrupted`).
 - **Permission revoked** while recording: Android normally kills the app process, so the session is reported as `interrupted`; `stopReason: permission_revoked` is only seen when the permission disappears without the process being killed.
-- **Corrupt database**: the plugin never deletes positions; a corrupt database file is renamed (`.corrupt-<time>`) next to the original and a new empty one is created.
+- **Corrupt database**: the plugin never deletes positions; a corrupt database file is renamed (`.corrupt-<time>`) next to the original and a new empty one is created. The old positions are then no longer readable through the API and `seq` restarts at 1.
 - **Start refused by the system** (the app left the foreground before the service started, or Android 14 no longer allows location access): the session is reported as `interrupted` with no position.
 
 ## What the plugin cannot guarantee

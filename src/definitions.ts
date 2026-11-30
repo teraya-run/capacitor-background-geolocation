@@ -69,7 +69,7 @@ export interface StartOptions {
 }
 
 export interface Location {
-  /** Strictly increasing sequence number, never reused for the data of this app installation (not even across sessions; clearing the app data restarts it, so key your cursors by `sessionId` too). Use it as the cursor of {@link TerayaBackgroundGeolocationPlugin.getLocations}. */
+  /** Strictly increasing sequence number, never reused for the data of this app installation (not even across sessions). Clearing the app data, or the replacement of a corrupt database (the old file is kept aside and its positions are no longer readable through the API), restarts it: key your cursors by `sessionId` too. Use it as the cursor of {@link TerayaBackgroundGeolocationPlugin.getLocations}. */
   seq: number;
   sessionId: string;
   /**
@@ -109,8 +109,9 @@ export interface Location {
  * Codes of rejected calls, in `error.code` (Capacitor `call.reject(message, code)`). On the web
  * every method rejects with Capacitor's `UNAVAILABLE`.
  * - `start()`: SESSION_EXISTS, ALREADY_RUNNING, NOT_VISIBLE, PERMISSION_DENIED, INVALID_OPTION.
- * - `getLocations()`: UNKNOWN_SESSION.
- * - any method: STORAGE_ERROR when the local database cannot be read or written.
+ * - `getLocations()`: UNKNOWN_SESSION; INVALID_OPTION for an empty `sessionId` or an `after` that is negative or not a whole number.
+ * - `requestPermissions()`: INVALID_OPTION for an unknown permission name.
+ * - any method that reads or writes the stored positions (`start`, `stop`, `getStatus`, `getLocations`, `clear`): STORAGE_ERROR when the local database cannot be read or written.
  * - `clear()`: SESSION_MISMATCH, RUNNING. Clearing when nothing is stored succeeds, even with a `sessionId`.
  *   `RUNNING` is a refused `clear()`; `ALREADY_RUNNING` is a refused `start()`.
  */
