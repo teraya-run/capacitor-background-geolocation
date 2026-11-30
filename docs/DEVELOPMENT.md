@@ -15,8 +15,21 @@ npm ci
 npm run lint
 npm run build
 npm run check:manifest
-cd android && ./gradlew build test
+npm run verify:android   # lint (blocking), build, JVM unit tests (Robolectric)
+npm run test:device       # device tests, see below
 ```
+
+## Device tests
+
+`npm run test:device` installs the plugin test APKs on a running emulator or a connected phone
+and runs the instrumented tests (`android/src/androidTest`). They drive the recording service
+with a **mock GPS provider** (no real movement needed): start/stop, screen off, app in the
+background, accuracy filter, GPS loss and segments, stop from the notification, buffer
+overflow, SQLite write error, refusal to start over a stored session, and the death of the
+process (a first run records then kills its own process, a second run checks the session is
+`interrupted` and the positions are kept). They are not part of the CI (no emulator there).
+They were run on Android 7 (API 24) and Android 15 (API 35) emulators. A real-phone test of
+the screen-off battery behaviour remains a manual step.
 
 ## Link the plugin into a host app
 

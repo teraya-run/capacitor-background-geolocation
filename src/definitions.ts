@@ -53,8 +53,10 @@ export interface StartOptions {
   /**
    * Positions whose horizontal accuracy is worse (greater) than this value, in meters, are
    * not stored; they are only counted in {@link Status.discardedCount}. No filter when omitted.
-   * Distances and gaps are measured between stored positions: a discarded position neither resets
-   * `gapThresholdMs` nor moves the `minDistanceMeters` reference. Simulated (mock) positions are never filtered out by the plugin: see {@link Location.isMock}.
+   * A position rejected for its accuracy is not GPS contact: it does not reset `gapThresholdMs`.
+   * A position skipped by `minIntervalMs` or `minDistanceMeters` is contact (standing still never
+   * starts a segment); distances are measured from the last stored position. Simulated (mock)
+   * positions are never filtered out by the plugin: see {@link Location.isMock}.
    */
   maxAccuracyMeters?: number;
   /**
@@ -67,7 +69,7 @@ export interface StartOptions {
 }
 
 export interface Location {
-  /** Strictly increasing sequence number. Use it as the cursor of {@link TerayaBackgroundGeolocationPlugin.getLocations}. */
+  /** Strictly increasing sequence number, never reused for the data of this app installation (not even across sessions). Clearing the app data, or the replacement of a corrupt database (the old file is kept aside and its positions are no longer readable through the API), restarts it: key your cursors by `sessionId` too. Use it as the cursor of {@link TerayaBackgroundGeolocationPlugin.getLocations}. */
   seq: number;
   sessionId: string;
   /**
@@ -107,7 +109,9 @@ export interface Location {
  * Codes of rejected calls, in `error.code` (Capacitor `call.reject(message, code)`). On the web
  * every method rejects with Capacitor's `UNAVAILABLE`.
  * - `start()`: SESSION_EXISTS, ALREADY_RUNNING, NOT_VISIBLE, PERMISSION_DENIED, INVALID_OPTION.
- * - `getLocations()`: UNKNOWN_SESSION.
+ * - `getLocations()`: UNKNOWN_SESSION; INVALID_OPTION for an empty `sessionId` or an `after` that is negative or not a whole number.
+ * - `requestPermissions()`: INVALID_OPTION for an unknown permission name.
+ * - any method that reads or writes the stored positions (`start`, `stop`, `getStatus`, `getLocations`, `clear`): STORAGE_ERROR when the local database cannot be read or written.
  * - `clear()`: SESSION_MISMATCH, RUNNING. Clearing when nothing is stored succeeds, even with a `sessionId`.
  *   `RUNNING` is a refused `clear()`; `ALREADY_RUNNING` is a refused `start()`.
  */
@@ -119,13 +123,22 @@ export type ErrorCode =
   | 'INVALID_OPTION'
   | 'UNKNOWN_SESSION'
   | 'SESSION_MISMATCH'
-  | 'RUNNING';
+  | 'RUNNING'
+  | 'STORAGE_ERROR';
 
 export type TrackingState = 'idle' | 'running' | 'stopped' | 'interrupted';
 
 export type StopReason = 'stop_call' | 'notification' | 'permission_revoked' | 'overflow' | 'storage_error';
 
-export type GpsState = 'ok' | 'searching' | 'disabled';
+/**
+ * GPS reception of the recording.
+ * - `ok`: acceptable fixes are arriving.
+ * - `searching`: recording, but no acceptable fix for `gapThresholdMs` (at least 5 s), or none yet.
+ * - `disabled`: recording, but the GPS is switched off in the device settings.
+ * - `inactive`: no recording is running (`state` is `idle`, `stopped` or `interrupted`); the plugin
+ *   is not listening to the GPS and does not report the device's location setting.
+ */
+export type GpsState = 'ok' | 'searching' | 'disabled' | 'inactive';
 
 export interface Status {
   /**
@@ -144,6 +157,7 @@ export interface Status {
   startedAt: number | null;
   stoppedAt: number | null;
   stopReason: StopReason | null;
+  /** See {@link GpsState}. Always `inactive` unless `state` is `running`. */
   gps: GpsState;
   storedCount: number;
   /** Positions not stored because of {@link StartOptions.maxAccuracyMeters}. */

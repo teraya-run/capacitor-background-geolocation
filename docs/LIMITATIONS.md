@@ -1,11 +1,11 @@
 # Permissions and limitations
 
-> The native recording is not implemented yet. This page describes the intended behaviour.
-
 ## Permissions
 
-The plugin will declare `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION` and a
-non-exported service of type `location`. Your app declares the runtime permissions:
+The plugin declares `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, the location and
+notification permissions, and a non-exported service of type `location` (merged into your
+app's manifest). It declares no `INTERNET` permission. Your app asks the user for the runtime
+permissions (`requestPermissions()`):
 
 | Permission | Why |
 |---|---|
@@ -14,8 +14,8 @@ non-exported service of type `location`. Your app declares the runtime permissio
 
 The plugin never requests `ACCESS_BACKGROUND_LOCATION`: the service is started while the app is
 visible, and Android keeps the "while in use" access for a visible-started foreground service.
-Positions that are only approximate (the user granted coarse location only) are stored with
-their real accuracy; filter on `accuracy` in your app.
+`checkPermissions()` reports `location: granted` only for the **precise** permission: if the
+user grants only approximate location, `start()` is refused (`PERMISSION_DENIED`).
 
 ## What the plugin guarantees
 
@@ -27,6 +27,26 @@ their real accuracy; filter on `accuracy` in your app.
 - Recording stops when `stop()` is called, from the notification, or when the location
   permission is revoked. Nothing is recorded outside a session.
 - No network access.
+
+## Behaviour worth knowing
+
+- **Process death**: after a crash, a system kill or a reboot, the stored session is reported as
+  `interrupted` (never as `running`) and its positions are kept. Read `getStatus()` when the
+  app starts: no event is emitted for it. The service is never restarted by the system.
+- **GPS state**: `gps` is `ok` while fixes arrive, `searching` after `gapThresholdMs` (at least 5 s) without
+  any acceptable fix, `disabled` when the GPS is switched off in the settings, and
+  `inactive` whenever no recording is running.
+- **Events** (`location`, `status`) are delivered only while the app is in the foreground. The
+  stored positions never depend on them.
+- **Mock locations** are recorded and flagged (`isMock`); `isMock: false` is not proof of a
+  genuine position (rooted or hooked devices are not detected).
+- **Storage**: the database is in the app's "no backup" directory (excluded from cloud backup
+  and device transfer). About 11 MB per 100000 positions. A write failure stops the recording
+  (`stopReason: storage_error`); what was already written is kept.
+- **Notification tap** brings the app's launcher activity to the front. On Android 14+ the user can swipe the notification away: recording continues, and the user can still stop it from the system's active-apps list (the session is then reported as `interrupted`).
+- **Permission revoked** while recording: Android normally kills the app process, so the session is reported as `interrupted`; `stopReason: permission_revoked` is only seen when the permission disappears without the process being killed.
+- **Corrupt database**: the plugin never deletes positions; a corrupt database file is renamed (`.corrupt-<time>`) next to the original and a new empty one is created. The old positions are then no longer readable through the API and `seq` restarts at 1.
+- **Start refused by the system** (the app left the foreground before the service started, or Android 14 no longer allows location access): the session is reported as `interrupted` with no position.
 
 ## What the plugin cannot guarantee
 

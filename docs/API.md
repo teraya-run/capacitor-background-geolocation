@@ -24,8 +24,8 @@ and the host app must read the positions (`getLocations`) then delete them (`cle
 `stop()` keeps the positions. Only `clear()` deletes them.
 
 Error codes (`error.code`): `start()`: `SESSION_EXISTS` (a stopped, interrupted or full session is
-stored), `ALREADY_RUNNING` (service alive), `NOT_VISIBLE`, `PERMISSION_DENIED`, `INVALID_OPTION` (non-positive or non-finite number, or `maxStoredLocations` outside 1 to 500000);
-`getLocations()`: `UNKNOWN_SESSION`; `clear()`: `SESSION_MISMATCH`, `RUNNING` (clearing when nothing
+stored), `ALREADY_RUNNING` (service alive), `NOT_VISIBLE`, `PERMISSION_DENIED`, `STORAGE_ERROR` (any method that touches the stored positions: the local database failed), `INVALID_OPTION` (a non-finite number, a number below 1 ms for `minIntervalMs` and `gapThresholdMs`, a non-positive distance or accuracy, or `maxStoredLocations` that is not a whole number from 1 to 500000);
+`getLocations()`: `UNKNOWN_SESSION`, and `INVALID_OPTION` for an empty `sessionId` or an `after` that is negative or not a whole number; `requestPermissions()`: `INVALID_OPTION` for an unknown permission name; `clear()`: `SESSION_MISMATCH`, `RUNNING` (clearing when nothing
 is stored succeeds, even with a `sessionId`). After a process death the state is `interrupted`, never a stale `running`;
 read `getStatus()` when the app starts (no event is emitted). `stopReason` can also be
 `storage_error` (write failure: recording stops, data already written is kept).

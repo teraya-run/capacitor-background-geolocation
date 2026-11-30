@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>BG Geoloc Test</title>
+    <style>
+      body {
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+        margin: 0;
+        padding: 12px;
+        background: #fff;
+        color: #111;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 8px;
+      }
+      button {
+        font-size: 15px;
+        padding: 10px 12px;
+        margin: 3px 3px 3px 0;
+        border-radius: 8px;
+        border: 1px solid #888;
+        background: #f3f3f3;
+      }
+      button.primary {
+        background: #1a73e8;
+        color: #fff;
+        border-color: #1a73e8;
+      }
+      button.danger {
+        background: #c5221f;
+        color: #fff;
+        border-color: #c5221f;
+      }
+      pre {
+        background: #f6f6f6;
+        padding: 8px;
+        border-radius: 6px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 13px;
+      }
+      canvas {
+        width: 100%;
+        height: 260px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        background: #fafafa;
+      }
+      textarea {
+        width: 100%;
+        height: 90px;
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Background geolocation: test app</h1>
+    <div>
+      <button id="perm">1. Permissions</button>
+      <button id="start" class="primary">2. Start</button>
+      <button id="stop" class="danger">3. Stop</button>
+      <button id="analyse">4. Analyse</button>
+      <button id="json">Show JSON</button>
+      <button id="clear">Clear</button>
+    </div>
+    <h3>Status (refreshed every 2 s)</h3>
+    <pre id="status">...</pre>
+    <h3>Analysis</h3>
+    <pre id="analysis">Press "Analyse" after a Stop.</pre>
+    <canvas id="map" width="700" height="520"></canvas>
+    <h3>JSON</h3>
+    <textarea id="json-out" readonly></textarea>
+    <script>
+      const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TerayaBackgroundGeolocation;
+      const $ = (id) => document.getElementById(id);
+      const show = (id, value) =>
+        ($(id).textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2));
+      const guard = (fn) => async () => {
+        try {
+          await fn();
+        } catch (e) {
+          show('analysis', 'ERROR ' + (e.code || '') + ': ' + (e.message || e));
+        }
+      };
+      const time = (ms) => new Date(ms).toLocaleTimeString();
+      let sessionId = null;
+
+      async function refresh() {
+        if (!P) return show('status', 'Plugin not found (window.Capacitor.Plugins.TerayaBackgroundGeolocation).');
+        try {
+          const s = await P.getStatus();
+          sessionId = s.sessionId || sessionId;
+          show('status', {
+            state: s.state,
+            stopReason: s.stopReason,
+            gps: s.gps,
+            storedCount: s.storedCount,
+            discarded: s.discardedCount,
+            lastFix: s.lastLocationTime ? time(s.lastLocationTime) : null,
+            startedAt: s.startedAt ? time(s.startedAt) : null,
+          });
+        } catch (e) {
+          show('status', 'ERROR ' + e.message);
+        }
+      }
+      setInterval(refresh, 2000);
+      refresh();
+
+      $('perm').onclick = guard(async () => show('analysis', await P.requestPermissions()));
+      $('start').onclick = guard(async () => {
+        const r = await P.start({
+          notification: { title: 'Recording a track', text: 'Tap to open, or Stop', stopActionLabel: 'Stop' },
+          minIntervalMs: 1000,
+          minDistanceMeters: 3,
+          maxAccuracyMeters: 50,
+        });
+        sessionId = r.sessionId;
+        window.lastLocations = null;
+        show('analysis', 'Started. Lock the phone and go. Session ' + sessionId);
+        refresh();
+      });
+      $('stop').onclick = guard(async () => {
+        await P.stop();
+        refresh();
+        show('analysis', 'Stopped. Press Analyse.');
+      });
+      $('clear').onclick = guard(async () => {
+        await P.clear();
+        window.lastLocations = null;
+        sessionId = null;
+        show('analysis', 'Cleared.');
+        refresh();
+      });
+
+      async function readAll() {
+        const s = await P.getStatus();
+        if (!s.sessionId) throw new Error('No stored session');
+        const all = [];
+        let after = 0;
+        for (;;) {
+          const b = await P.getLocations({ sessionId: s.sessionId, after, limit: 1000 });
+          all.push(...b.locations);
+          after = b.nextCursor;
+          if (!b.hasMore) return all;
+        }
+      }
+      function dist(a, b) {
+        const R = 6371008.8,
+          r = Math.PI / 180;
+        const dp = (b.latitude - a.latitude) * r,
+          dl = (b.longitude - a.longitude) * r;
+        const h = Math.sin(dp / 2) ** 2 + Math.cos(a.latitude * r) * Math.cos(b.latitude * r) * Math.sin(dl / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(h));
+      }
+
+      $('analyse').onclick = guard(async () => {
+        const L = await readAll();
+        if (!L.length) return show('analysis', 'No position stored.');
+        const segs = new Map();
+        L.forEach((l) => {
+          (segs.get(l.segment) || segs.set(l.segment, []).get(l.segment)).push(l);
+        });
+        let meters = 0,
+          maxGap = 0;
+        const gaps = [];
+        for (let i = 1; i < L.length; i++) {
+          const gap = L[i].time - L[i - 1].time;
+          if (L[i].segment === L[i - 1].segment) meters += dist(L[i - 1], L[i]);
+          if (gap > 20000)
+            gaps.push(
+              time(L[i - 1].time) +
+                ' -> ' +
+                time(L[i].time) +
+                ' (' +
+                Math.round(gap / 1000) +
+                ' s, ' +
+                (L[i].segment !== L[i - 1].segment ? 'new segment' : 'same segment') +
+                ')',
+            );
+          maxGap = Math.max(maxGap, gap);
+        }
+        const first = L[0].time,
+          last = L[L.length - 1].time;
+        const buckets = {};
+        L.forEach((l) => {
+          const k = Math.floor((l.time - first) / 300000) * 5;
+          buckets[k] = (buckets[k] || 0) + 1;
+        });
+        const out = [
+          'Positions: ' + L.length + ' in ' + segs.size + ' segment(s)',
+          'Duration: ' + Math.round((last - first) / 60000) + ' min (' + time(first) + ' -> ' + time(last) + ')',
+          'Distance (within segments): ' + (meters / 1000).toFixed(2) + ' km',
+          'Longest silence between two fixes: ' + Math.round(maxGap / 1000) + ' s',
+          'Mock positions: ' + L.filter((l) => l.isMock).length,
+          'Median accuracy: ' +
+            L.map((l) => l.accuracy)
+              .sort((a, b) => a - b)
+              [Math.floor(L.length / 2)].toFixed(0) +
+            ' m',
+          '',
+          'Fixes per 5 minutes (minute: count):',
+          Object.keys(buckets)
+            .map((k) => '  ' + k + ': ' + buckets[k])
+            .join('\n'),
+          '',
+          gaps.length ? 'Silences over 20 s:\n  ' + gaps.join('\n  ') : 'No silence over 20 s.',
+        ];
+        show('analysis', out.join('\n'));
+        draw(L);
+        window.lastLocations = L;
+      });
+
+      function draw(L) {
+        const c = $('map'),
+          g = c.getContext('2d');
+        g.clearRect(0, 0, c.width, c.height);
+        const lats = L.map((l) => l.latitude),
+          lons = L.map((l) => l.longitude);
+        const minLa = Math.min(...lats),
+          maxLa = Math.max(...lats),
+          minLo = Math.min(...lons),
+          maxLo = Math.max(...lons);
+        const k = Math.cos((((minLa + maxLa) / 2) * Math.PI) / 180);
+        const w = Math.max((maxLo - minLo) * k, 1e-6),
+          h = Math.max(maxLa - minLa, 1e-6);
+        const scale = Math.min((c.width - 40) / w, (c.height - 40) / h);
+        const X = (lo) => 20 + (lo - minLo) * k * scale,
+          Y = (la) => c.height - 20 - (la - minLa) * scale;
+        const colors = ['#1a73e8', '#c5221f', '#188038', '#e37400', '#9334e6'];
+        L.forEach((l, i) => {
+          g.fillStyle = colors[l.segment % colors.length];
+          if (i > 0 && L[i - 1].segment === l.segment) {
+            g.strokeStyle = g.fillStyle;
+            g.lineWidth = 3;
+            g.beginPath();
+            g.moveTo(X(L[i - 1].longitude), Y(L[i - 1].latitude));
+            g.lineTo(X(l.longitude), Y(l.latitude));
+            g.stroke();
+          }
+          g.beginPath();
+          g.arc(X(l.longitude), Y(l.latitude), 3, 0, 7);
+          g.fill();
+        });
+      }
+
+      $('json').onclick = guard(async () => {
+        const L = window.lastLocations || (await readAll());
+        $('json-out').value = JSON.stringify(
+          L.map((l) => [l.seq, l.segment, l.time, l.latitude, l.longitude, l.accuracy]),
+        );
+        $('json-out').select();
+      });
+    </script>
+  </body>
+</html>

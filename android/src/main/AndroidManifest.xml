@@ -1,8 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!--
-      Skeleton: no permission and no component yet.
-      The recording service will declare FOREGROUND_SERVICE and FOREGROUND_SERVICE_LOCATION,
-      and a non-exported service of type "location". It must never declare INTERNET or
-      ACCESS_BACKGROUND_LOCATION (enforced by scripts/check-manifest.mjs).
-    -->
+
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- Not exported: only this app can start or stop it. Stopped by the user from the
+             notification, by the host app, or by the system. Never restarted automatically. -->
+        <service
+            android:name="run.teraya.backgroundgeolocation.LocationService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+    </application>
 </manifest>
