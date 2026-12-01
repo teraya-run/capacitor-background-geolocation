@@ -55,7 +55,7 @@ dependencies {
     implementation project(':capacitor-android')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     testImplementation "junit:junit:$junitVersion"
-    testImplementation "org.robolectric:robolectric:4.16"
+    testImplementation "org.robolectric:robolectric:4.18.1"
     testImplementation "androidx.test:core:1.6.1"
     androidTestImplementation "androidx.test:core:1.6.1"
     androidTestImplementation "androidx.test:runner:1.6.2"
