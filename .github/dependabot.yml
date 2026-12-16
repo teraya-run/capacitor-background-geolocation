@@ -1,32 +1,43 @@
 version: 2
+# Major versions are never proposed automatically: a migration is planned and tested by hand.
+# Minor and patch updates are still proposed, and security updates are not affected by this rule.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
     open-pull-requests-limit: 3
   - package-ecosystem: gradle
     directory: /android
     schedule:
       interval: monthly
     ignore:
-      - dependency-name: com.android.tools.build:gradle
+      - dependency-name: "*"
         update-types: [version-update:semver-major]
     open-pull-requests-limit: 3
   - package-ecosystem: npm
     directory: /packages/foreground-geolocation
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
     open-pull-requests-limit: 3
   - package-ecosystem: gradle
     directory: /packages/foreground-geolocation/android
     schedule:
       interval: monthly
     ignore:
-      - dependency-name: com.android.tools.build:gradle
+      - dependency-name: "*"
         update-types: [version-update:semver-major]
     open-pull-requests-limit: 3
