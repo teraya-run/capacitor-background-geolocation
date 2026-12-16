@@ -83,3 +83,9 @@ roadmap for external users and no guaranteed response time.
 
 The code is released under the [MIT License](LICENSE). The license covers the code only: it
 grants **no right to use the TERAYA name or logo**.
+
+## Foreground-only geolocation
+
+[`packages/foreground-geolocation`](packages/foreground-geolocation) is a separate package for
+apps that only need positions while they are in use. It has its own manifest and dependencies,
+declares no service and no background permission, and does not depend on the plugin above.

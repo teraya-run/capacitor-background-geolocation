@@ -5,3 +5,4 @@ android/.gradle
 example/android
 example/node_modules
 docs/API.md
+packages
