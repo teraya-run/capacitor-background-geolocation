@@ -60,6 +60,7 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm run check:manifest
+      - run: npm run test:lab
       - name: Android build and unit tests
         working-directory: packages/foreground-geolocation/android
         run: ./gradlew build test --no-daemon
