@@ -10,6 +10,12 @@ foreground service into a bounded local buffer, so a host app can read them back
 after its WebView was suspended. Built for and used by [TERAYA](https://teraya.run), shared as
 is. **No support commitment, no external roadmap.**
 
+The repository holds two independent packages: the background recorder at the root, and
+`packages/foreground-geolocation` (positions only while the app is in use, from the Google Play
+services fused provider). Neither depends on the other, and nothing added for one may change
+what an app gets by installing the other. The rules below apply to both; the foreground package
+also never declares a service, a foreground service permission or a notification permission.
+
 ## Hard rules
 
 - **No network, no telemetry.** Never add the `INTERNET` permission, an HTTP client or any
@@ -26,6 +32,9 @@ is. **No support commitment, no external roadmap.**
   commercially licensed plugins.
 - **No dependency** without a clear benefit and a permissive licence (MIT, Apache-2.0, BSD,
   ISC). The plugin has no runtime npm dependency; keep it that way.
+  One exception, approved by the owner: the foreground package requires
+  `com.google.android.gms:play-services-location` (Android SDK licence, not open source),
+  referenced by its Maven coordinate and never bundled.
 - Do not publish to npm. Do not add paid services.
 - The public API (`src/definitions.ts`) changes only with the owner's explicit approval.
 
@@ -46,6 +55,10 @@ npm run build
 npm run check:manifest
 cd android && ./gradlew build test      # JDK 21+ required
 ```
+
+The foreground package has its own checks: the same commands run from
+`packages/foreground-geolocation`, then `npm run build:apk` in its `example/` and
+`npm run check:app-manifest`, which checks the merged manifest of a real app.
 
 Windows note: set `JAVA_HOME` to a JDK 21 or newer; `android/local.properties` (ignored by
 Git) must contain `sdk.dir`.

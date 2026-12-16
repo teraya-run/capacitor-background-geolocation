@@ -2,3 +2,4 @@
 *.bat text eol=crlf
 android/gradlew text eol=lf
 *.jar binary
+packages/*/android/gradlew text eol=lf
