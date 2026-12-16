@@ -9,6 +9,16 @@ access by the plugin itself.
 It is independent from the background plugin at the root of this repository: neither one
 depends on the other.
 
+## Installation
+
+**Do not install it with a git subfolder address** (`git+https://…#<sha>::path:packages/foreground-geolocation`)
+unless every machine that installs your app uses npm 11. **npm 10 ignores the subfolder without
+any error** and installs the background plugin of the repository root under this package's name,
+with its service and its permissions.
+
+Install a packed archive instead, which works with npm 10 and 11: run `npm pack` in this folder
+and depend on the resulting `.tgz`. No archive is published yet.
+
 ## Requirements
 
 - Android 7 (API 24) or later.
