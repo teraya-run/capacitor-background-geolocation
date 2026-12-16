@@ -1,7 +1,9 @@
 {
-  "name": "@teraya/capacitor-background-geolocation",
-  "version": "0.0.1",
-  "private": true,
+  "name": "@teraya.run/capacitor-background-geolocation",
+  "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Capacitor plugin for Android: records GPS positions in a foreground service into a local buffer, with no network access.",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
@@ -42,7 +44,9 @@
     "build": "npm run clean && tsc && rollup -c rollup.config.mjs",
     "clean": "rimraf ./dist",
     "watch": "tsc --watch",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run lint && npm run check:manifest",
+    "test:packages": "node scripts/test-packages.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "^8.0.0",
