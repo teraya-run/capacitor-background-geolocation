@@ -49,6 +49,9 @@ const PACKAGES = {
   },
 };
 
+// Only Windows runs through a shell, which needs paths quoted.
+const quote = (value) => (windows ? `"${value}"` : value);
+
 const failures = [];
 const fail = (where, message) => failures.push(`${where}: ${message}`);
 
@@ -72,7 +75,7 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 function pack(key, out) {
   const { dir, java } = PACKAGES[key];
   const manifest = readJson(join(dir, 'package.json'));
-  const [packed] = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', `"${out}"`], { cwd: dir }));
+  const [packed] = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', quote(out)], { cwd: dir }));
   const files = packed.files.map((f) => f.path);
   const allowed = /^(package\.json|README\.md|LICENSE|android\/build\.gradle|android\/src\/main\/|dist\/)/;
   for (const file of files.filter((f) => !allowed.test(f))) fail(key, `unexpected file in the package: ${file}`);
@@ -142,7 +145,7 @@ function testApp(npmVersion, keys, work, specs) {
     JSON.stringify({ appId: APP_ID, appName: 'Package test', webDir: 'www' }),
   );
   const npm = ['-y', `npm@${npmVersion}`];
-  const install = keys.map((k) => `"${specs[k]}"`);
+  const install = keys.map((k) => quote(specs[k]));
   run('npx', [...npm, 'install', '--no-audit', '--no-fund', ...install], { cwd: app });
 
   for (const key of keys) {
