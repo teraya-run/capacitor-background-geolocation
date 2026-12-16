@@ -28,15 +28,15 @@ npm install @teraya.run/capacitor-background-geolocation
 npx cap sync android
 ```
 
+Capacitor discovers the plugin from your `package.json` dependencies and adds its Android
+module to your project.
+
 This package records in the background and therefore declares a foreground service. If your app
 only needs positions while it is in use, install
 [`@teraya.run/capacitor-foreground-geolocation`](packages/foreground-geolocation) instead.
 
-Apps that installed it from GitHub under its former name, `@teraya.run/capacitor-background-geolocation`,
+Apps that installed it from GitHub under its former name, `@teraya/capacitor-background-geolocation`,
 keep working; see [how to move](docs/PUBLISHING.md#moving-from-the-github-install).
-
-Capacitor discovers the plugin from your `package.json` dependencies and adds its Android
-module to your project.
 
 ## Usage
 

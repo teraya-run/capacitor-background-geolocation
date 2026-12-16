@@ -20,6 +20,8 @@ jobs:
   stage:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Restricted to main in the repository settings; npm is told to trust this environment only.
+    environment: npm
     timeout-minutes: 20
     permissions:
       contents: read

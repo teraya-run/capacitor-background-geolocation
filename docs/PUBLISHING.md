@@ -25,6 +25,8 @@ authentication. Node 22 or newer.
 git clone https://github.com/teraya-run/capacitor-background-geolocation.git publish
 cd publish
 npm login
+npm whoami                  # the account you expect
+npm org ls teraya.run       # that account must be listed
 npm ci
 npm publish --dry-run       # read the file list
 npm publish
@@ -52,7 +54,7 @@ node scripts/test-packages.mjs --registry
 Package → Settings:
 
 1. **Trusted publishing** → GitHub Actions: organization `teraya-run`, repository
-   `capacitor-background-geolocation`, workflow filename `publish.yml`, environment left empty.
+   `capacitor-background-geolocation`, workflow filename `publish.yml`, environment `npm`.
    Leave direct `npm publish` **not** allowed: the workflow only stages.
 2. **Publishing access** → "Require two-factor authentication and disallow tokens".
 
@@ -61,11 +63,15 @@ Package → Settings:
 1. A pull request bumps the version; merge it.
 2. GitHub → Actions → **publish** → Run workflow on `main`, choose the package. It checks and
    **stages** the version: nothing is public yet.
-3. On npmjs.com → Staged Packages (or `npm stage approve <stage-id>`), approve with two-factor
+3. Look at what is about to become public: `npm stage list`, `npm stage download <stage-id>`,
+   then `tar -tzf <file>.tgz`. The file list must match `npm publish --dry-run` on the same commit.
+4. On npmjs.com → Staged Packages (or `npm stage approve <stage-id>`), approve with two-factor
    authentication.
-4. Tag the commit (`background-v<version>` or `foreground-v<version>`).
+5. Tag the commit (`background-v<version>` or `foreground-v<version>`).
 
-The workflow authenticates to npm with a short-lived GitHub identity (OIDC).
+The workflow authenticates to npm with a short-lived GitHub identity (OIDC). It runs in the `npm`
+GitHub environment, which only accepts the `main` branch: a modified workflow on another branch
+cannot publish.
 
 ## Moving from the GitHub install
 

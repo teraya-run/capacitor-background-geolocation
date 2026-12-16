@@ -4,6 +4,9 @@ A Capacitor 8 plugin for Android: positions from the Google Play services fused 
 provider, **only while the app is in use**. No service, no background location, no network
 access by the plugin itself.
 
+> **Status: new.** Tried on emulators and on one Android 10 phone. It has **not been validated
+> widely** (device makers, battery). Test it on your target phones before relying on it.
+
 ```ts
 import { TerayaForegroundGeolocation as geo } from '@teraya.run/capacitor-foreground-geolocation';
 
