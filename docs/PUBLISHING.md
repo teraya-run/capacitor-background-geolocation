@@ -35,7 +35,8 @@ npm publish --dry-run
 npm publish
 
 cd ../..
-git tag background-v<version> && git tag foreground-v<version>
+git tag background-v<version>
+git tag foreground-v<version>
 git push origin --tags
 npm logout
 ```
