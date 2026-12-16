@@ -37,7 +37,7 @@ the screen-off battery behaviour remains a manual step.
    dependency to a local path. **Never commit this change.**
 
    ```json
-   "@teraya/capacitor-background-geolocation": "file:../path/to/capacitor-background-geolocation"
+   "@teraya.run/capacitor-background-geolocation": "file:../path/to/capacitor-background-geolocation"
    ```
 
    Then `npm install`. npm creates a symbolic link (a junction on Windows). Run `npm run build` in the plugin first:
@@ -51,15 +51,14 @@ the screen-off battery behaviour remains a manual step.
 
 ## Pin an exact version in the host app
 
-Before the host app merges, replace the local path with a **full 40-character commit SHA** of a
-commit merged on `main`:
+Before the host app merges, replace the local path with an **exact published version**:
 
 ```json
-"@teraya/capacitor-background-geolocation": "github:teraya-run/capacitor-background-geolocation#<sha>"
+"@teraya.run/capacitor-background-geolocation": "0.1.0"
 ```
 
-A tag or branch can move; a SHA cannot, so host builds stay reproducible. Merge the plugin
-change first, then update the SHA in the host app.
+Merge the plugin change first, publish it (see [PUBLISHING.md](PUBLISHING.md)), then update the
+version in the host app.
 
 ## Fix loop for a bug seen on a phone
 
@@ -67,4 +66,4 @@ change first, then update the SHA in the host app.
 2. Fix in a branch of this repository, run the plugin checks.
 3. Rebuild and reinstall the host app through the local link, test on the phone.
 4. Open a pull request here, get the independent review, merge.
-5. Update the pinned SHA in the host app.
+5. Publish the new version and update it in the host app.

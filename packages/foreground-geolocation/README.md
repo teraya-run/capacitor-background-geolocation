@@ -1,11 +1,11 @@
-# @teraya/capacitor-foreground-geolocation
+# @teraya.run/capacitor-foreground-geolocation
 
 A Capacitor 8 plugin for Android: positions from the Google Play services fused location
 provider, **only while the app is in use**. No service, no background location, no network
 access by the plugin itself.
 
 ```ts
-import { TerayaForegroundGeolocation as geo } from '@teraya/capacitor-foreground-geolocation';
+import { TerayaForegroundGeolocation as geo } from '@teraya.run/capacitor-foreground-geolocation';
 
 await geo.requestPermissions();
 await geo.addListener('location', (p) => console.log(p.latitude, p.speed)); // speed may be null
@@ -24,13 +24,14 @@ depends on the other.
 
 ## Installation
 
-**Do not install it with a git subfolder address** (`git+https://…#<sha>::path:packages/foreground-geolocation`)
-unless every machine that installs your app uses npm 11. **npm 10 ignores the subfolder without
-any error** and installs the background plugin of the repository root under this package's name,
-with its service and its permissions.
+```sh
+npm install @teraya.run/capacitor-foreground-geolocation
+npx cap sync android
+```
 
-Install a packed archive instead, which works with npm 10 and 11: run `npm pack` in this folder
-and depend on the resulting `.tgz`. No archive is published yet.
+Install it from npm, **not from a GitHub subfolder address** (`…::path:packages/foreground-geolocation`):
+npm versions older than 11.10 ignore the subfolder without any error and install the background
+plugin of the repository root under this package's name, with its service and its permissions.
 
 ## Requirements
 

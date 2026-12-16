@@ -36,6 +36,30 @@ jobs:
         working-directory: android
         run: ./gradlew build test --no-daemon
 
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            packages/foreground-geolocation/package-lock.json
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm ci
+        working-directory: packages/foreground-geolocation
+      - name: Install both packages into blank apps, with npm 10 and 11
+        run: npm run test:packages
+
   foreground-package:
     runs-on: ubuntu-latest
     timeout-minutes: 20

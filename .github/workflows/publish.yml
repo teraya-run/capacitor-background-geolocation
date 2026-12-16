@@ -1,0 +1,44 @@
+# Stages a new version on npm (trusted publishing, no token). Nothing becomes public until the
+# owner approves the staged version with two-factor authentication. See docs/PUBLISHING.md.
+name: publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to stage
+        type: choice
+        required: true
+        options:
+          - background
+          - foreground
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: ${{ inputs.package == 'foreground' && 'packages/foreground-geolocation' || '.' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Staged publishing needs npm 11.15 or newer.
+      - run: npm install -g npm@11.21.3
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run check:manifest
+      - run: npm stage publish

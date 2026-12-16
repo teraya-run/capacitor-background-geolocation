@@ -23,12 +23,17 @@ buffer; the host app reads them back, in order, in batches.
 
 ## Install
 
-The package is not published on npm. Install it from GitHub, pinned to a full commit SHA:
-
 ```sh
-npm install github:teraya-run/capacitor-background-geolocation#<full-40-character-commit-sha>
+npm install @teraya.run/capacitor-background-geolocation
 npx cap sync android
 ```
+
+This package records in the background and therefore declares a foreground service. If your app
+only needs positions while it is in use, install
+[`@teraya.run/capacitor-foreground-geolocation`](packages/foreground-geolocation) instead.
+
+Apps that installed it from GitHub under its former name, `@teraya.run/capacitor-background-geolocation`,
+keep working; see [how to move](docs/PUBLISHING.md#moving-from-the-github-install).
 
 Capacitor discovers the plugin from your `package.json` dependencies and adds its Android
 module to your project.
@@ -36,7 +41,7 @@ module to your project.
 ## Usage
 
 ```ts
-import { TerayaBackgroundGeolocation } from '@teraya/capacitor-background-geolocation';
+import { TerayaBackgroundGeolocation } from '@teraya.run/capacitor-background-geolocation';
 
 await TerayaBackgroundGeolocation.requestPermissions();
 
@@ -70,6 +75,7 @@ can fall back to `navigator.geolocation`.
 - [Google Play requirements](docs/PLAY_POLICY.md) (your responsibility as the app publisher)
 - [Privacy](docs/PRIVACY.md)
 - [Local development with a host app](docs/DEVELOPMENT.md)
+- [Publishing to npm](docs/PUBLISHING.md)
 - [Field test with the example app](docs/FIELD_TEST.md)
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 

@@ -1,7 +1,9 @@
 {
-  "name": "@teraya/capacitor-foreground-geolocation",
-  "version": "0.0.1",
-  "private": true,
+  "name": "@teraya.run/capacitor-foreground-geolocation",
+  "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Capacitor plugin for Android: foreground-only geolocation from the Google Play services fused location provider, with no background permission and no service.",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
@@ -41,7 +43,8 @@
     "prettier": "prettier \"**/*.{css,html,ts,js,mjs,java}\" --plugin=prettier-plugin-java",
     "build": "npm run clean && tsc && rollup -c rollup.config.mjs",
     "clean": "rimraf ./dist",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run lint && npm run check:manifest"
   },
   "devDependencies": {
     "@capacitor/android": "^8.0.0",

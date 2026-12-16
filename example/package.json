@@ -10,6 +10,6 @@
     "@capacitor/android": "^8.0.0",
     "@capacitor/cli": "^8.0.0",
     "@capacitor/core": "^8.0.0",
-    "@teraya/capacitor-background-geolocation": "file:.."
+    "@teraya.run/capacitor-background-geolocation": "file:.."
   }
 }

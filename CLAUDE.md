@@ -35,7 +35,9 @@ also never declares a service, a foreground service permission or a notification
   One exception, approved by the owner: the foreground package requires
   `com.google.android.gms:play-services-location` (Android SDK licence, not open source),
   referenced by its Maven coordinate and never bundled.
-- Do not publish to npm. Do not add paid services.
+- Both packages are published on npm (`docs/PUBLISHING.md`). Never publish, stage or approve a
+  version without the owner's explicit approval, and never store an npm token. Do not add paid
+  services.
 - The public API (`src/definitions.ts`) changes only with the owner's explicit approval.
 
 ## Git
@@ -60,11 +62,14 @@ The foreground package has its own checks: the same commands run from
 `packages/foreground-geolocation`, then `npm run build:apk` in its `example/` and
 `npm run check:app-manifest`, which checks the merged manifest of a real app.
 
+A change to what a package ships (files, manifest, dependencies) also needs `npm run
+test:packages` at the root: it installs both packed packages into blank apps.
+
 Windows note: set `JAVA_HOME` to a JDK 21 or newer; `android/local.properties` (ignored by
 Git) must contain `sdk.dir`.
 
 ## Local development with a host app
 
-The host app depends on this plugin through a local `file:` link while developing, and through
-a full commit SHA (`github:teraya-run/capacitor-background-geolocation#<sha>`) otherwise.
+The host app depends on a plugin through a local `file:` link while developing, and through an
+exact version published on npm otherwise.
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
