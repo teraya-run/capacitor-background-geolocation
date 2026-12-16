@@ -34,6 +34,7 @@
     "verify:android": "node scripts/gradle.mjs clean build test",
     "check:manifest": "node scripts/check-manifest.mjs",
     "check:app-manifest": "node scripts/check-app-manifest.mjs",
+    "test:lab": "node --test scripts/stats.test.cjs",
     "lint": "npm run eslint && npm run prettier -- --check",
     "fmt": "npm run eslint -- --fix && npm run prettier -- --write",
     "eslint": "eslint . --ext ts",

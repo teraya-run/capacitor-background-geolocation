@@ -49,6 +49,21 @@ here. An app may override its version with the `playServicesLocationVersion` Gra
 An app using precise location has to declare it in the Play Console. That declaration is the
 app publisher's responsibility.
 
+## Test app
+
+`example/` is a small app to try the plugin on a phone: start, mark the walking and stopping parts
+of an outing, and copy a report of figures (rate, accuracy, speed and direction availability,
+zero speeds). The report holds no coordinate. Build it with `npm run build:apk` in `example/` and
+install the debug APK. The last report stays on the phone until a new run replaces it.
+
+To compare with a web page using `navigator.geolocation`:
+
+- use a long screen timeout for both, and discard a web run whose page was hidden;
+- track each part of the outing (steady walk, walk with stops) as a separate web run;
+- do at least two runs of each, on the same route, alternating which goes first;
+- compare `with direction`: a browser gives none at speed zero;
+- keep a run under an hour if the web page only keeps its latest samples.
+
 ## Development
 
 ```

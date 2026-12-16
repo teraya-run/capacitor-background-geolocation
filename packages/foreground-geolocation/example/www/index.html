@@ -2,11 +2,233 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>FG Geoloc Test</title>
+    <style>
+      body {
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+        margin: 0;
+        padding: max(12px, env(safe-area-inset-top)) 12px 12px;
+        background: #fff;
+        color: #111;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 8px;
+      }
+      button {
+        font-size: 16px;
+        padding: 12px 14px;
+        margin: 3px 3px 3px 0;
+        border-radius: 8px;
+        border: 1px solid #888;
+        background: #f3f3f3;
+      }
+      button.primary {
+        background: #1a73e8;
+        border-color: #1a73e8;
+        color: #fff;
+      }
+      button:disabled {
+        opacity: 0.4;
+      }
+      #state {
+        font-weight: 600;
+        margin: 8px 0;
+      }
+      pre {
+        font-size: 12px;
+        white-space: pre-wrap;
+        background: #f6f6f6;
+        padding: 8px;
+        border-radius: 8px;
+        user-select: text;
+      }
+    </style>
   </head>
   <body>
-    <h1>Foreground geolocation test app</h1>
-    <p>Placeholder: the measurement screen comes with the location features.</p>
+    <h1>Foreground geolocation test</h1>
+    <button id="start" class="primary">Start</button>
+    <button id="stop" disabled>Stop</button>
+    <button id="walk" disabled>Mark: walking</button>
+    <button id="stops" disabled>Mark: with stops</button>
+    <button id="copy" disabled>Copy report</button>
+    <div id="state">stopped</div>
+    <pre id="report">Press Start. The report holds no coordinate.</pre>
+    <script src="stats.js"></script>
+    <script>
+      const geo = window.Capacitor.Plugins.TerayaForegroundGeolocation;
+      const $ = (id) => document.getElementById(id);
+      let run = null;
+      let running = false;
+      let screenLock = 'not requested';
+      let startedOn = '';
+      let segment = '';
+      let lastState = 'stopped';
+      let wakeLock = null;
+      // The last report survives a closed or reloaded app. It holds no coordinate.
+      const SAVED = 'lab-report';
+      const UNCOPIED = 'lab-report-uncopied';
+      const notes = [];
+
+      function context() {
+        const agent = navigator.userAgent;
+        const android = /Android ([\d.]+)/.exec(agent)?.[1] ?? '-';
+        const webview = /Chrome\/([\d.]+)/.exec(agent)?.[1] ?? '-';
+        return [
+          `started ${startedOn}`,
+          `source plugin google_fused  Android ${android}  WebView ${webview}`,
+          `screen kept on: ${screenLock}`,
+          ...notes,
+        ];
+      }
+
+      const show = () => {
+        if (!run) return;
+        const text = run.report(Date.now(), context());
+        $('report').textContent = text;
+        localStorage.setItem(SAVED, text);
+        localStorage.setItem(UNCOPIED, '1');
+      };
+
+      const say = (text) => {
+        lastState = text;
+        $('state').textContent = running ? `${text} - ${segment}` : text;
+      };
+
+      async function keepScreenOn() {
+        try {
+          const lock = await navigator.wakeLock.request('screen');
+          // Stopped while the request was pending.
+          if (!running) return lock.release();
+          wakeLock = lock;
+          screenLock = 'yes';
+        } catch {
+          screenLock = 'NO, set a long screen timeout';
+        }
+        show();
+      }
+
+      function releaseScreen() {
+        wakeLock?.release();
+        wakeLock = null;
+      }
+
+      function buttons() {
+        $('start').disabled = running;
+        for (const id of ['stop', 'walk', 'stops']) $(id).disabled = !running;
+        $('copy').disabled = !run && !localStorage.getItem(SAVED);
+      }
+
+      async function start() {
+        if (localStorage.getItem(UNCOPIED) && !confirm('The last report was not copied. Replace it?')) return;
+        // A second tap must not start a second run.
+        $('start').disabled = true;
+        try {
+          await begin();
+        } finally {
+          buttons();
+        }
+      }
+
+      async function begin() {
+        const permission = await geo.requestPermissions();
+        if (permission.location !== 'granted') {
+          say(`precise location refused (${permission.accuracy})`);
+          return;
+        }
+        notes.length = 0;
+        startedOn = new Date().toLocaleString();
+        // The previous report stays until the new session has really started.
+        const next = new window.LabStats.Run('walking', Date.now());
+        try {
+          await geo.start();
+        } catch (error) {
+          if (error.code === 'LOCATION_SETTINGS_OFF') {
+            const { enabled } = await geo.requestLocationSettings();
+            say(enabled ? 'location is on now: press Start again' : 'location is off');
+          } else {
+            say(`cannot start: ${error.code} ${error.data?.reason ?? ''}`);
+          }
+          return;
+        }
+        run = next;
+        segment = 'walking';
+        running = true;
+        say(lastState);
+        show();
+        keepScreenOn();
+      }
+
+      async function stop() {
+        // Before the call: its own "stopped" event is not an unexpected end.
+        running = false;
+        releaseScreen();
+        await geo.stop();
+        run.stop(Date.now());
+        say('stopped');
+        buttons();
+        show();
+      }
+
+      function mark(name) {
+        run.mark(name, Date.now());
+        segment = name;
+        say(lastState);
+        show();
+      }
+
+      async function copy() {
+        const text = $('report').textContent;
+        let copied = true;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents($('report'));
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+          copied = document.execCommand('copy');
+        }
+        if (copied) localStorage.removeItem(UNCOPIED);
+        $('copy').textContent = copied ? 'Copied' : 'Copy failed: select the text';
+        setTimeout(() => ($('copy').textContent = 'Copy report'), 2000);
+      }
+
+      geo.addListener('location', (position) => {
+        if (!running) return;
+        run.add(position, Date.now());
+        show();
+      });
+      geo.addListener('status', (status) => {
+        say(status.reason ? `${status.state} (${status.reason})` : status.state);
+        if (!running) return;
+        if (status.state === 'paused') run.paused();
+        if (status.state === 'stopped') {
+          running = false;
+          releaseScreen();
+          run.stop(Date.now());
+          notes.push(`session ended: ${status.reason}`);
+          buttons();
+        }
+        show();
+      });
+      document.addEventListener('visibilitychange', () => {
+        // The screen lock is released when the page is hidden.
+        if (running && document.visibilityState === 'visible') keepScreenOn();
+      });
+
+      const saved = localStorage.getItem(SAVED);
+      if (saved) $('report').textContent = saved;
+      buttons();
+
+      $('start').onclick = start;
+      $('stop').onclick = stop;
+      $('walk').onclick = () => mark('walking');
+      $('stops').onclick = () => mark('with stops');
+      $('copy').onclick = copy;
+    </script>
   </body>
 </html>
